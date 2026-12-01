@@ -1,0 +1,44 @@
+syntax = "proto3";
+
+option java_multiple_files = true;
+option java_package = "com.banque.grpc";
+
+service BankService {
+  rpc GetBalance (AccountRequest)  returns (BalanceReply);
+  rpc Deposit    (AmountRequest)   returns (BalanceReply);
+  rpc Withdraw   (AmountRequest)   returns (BalanceReply);
+  rpc Transfer   (TransferRequest) returns (TransferReply);
+  rpc GetHistory (AccountRequest)  returns (stream Transaction);
+}
+
+message AccountRequest {
+  string account_id = 1;
+}
+
+message AmountRequest {
+  string account_id = 1;
+  double amount = 2;
+}
+
+message TransferRequest {
+  string from_account = 1;
+  string to_account = 2;
+  double amount = 3;
+}
+
+message BalanceReply {
+  string account_id = 1;
+  double balance = 2;
+}
+
+message TransferReply {
+  bool success = 1;
+  string message = 2;
+}
+
+message Transaction {
+  string type = 1;
+  double amount = 2;
+  string date = 3;
+  double balance_after = 4;
+}
