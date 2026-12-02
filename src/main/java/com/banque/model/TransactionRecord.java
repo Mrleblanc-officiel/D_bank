@@ -4,8 +4,8 @@ import java.time.LocalDateTime;
 
 public record TransactionRecord (
         String type,
-        double amount,
+        long amount,
         LocalDateTime date,
-        double balanceAfter
+        long balanceAfter
 ) {}
 

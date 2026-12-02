@@ -13,13 +13,13 @@ public class BankService {
     private final Map<String, Account> accounts = new ConcurrentHashMap<>();
 
     public BankService() {
-        // Sample accounts for testing
-        addAccount("ACC0001", 100_000);
-        addAccount("ACC0002", 50_000);
-        addAccount("ACC0003", 25_000);
+        // Comptes de test (montants en centimes)
+        addAccount("ACC0001", 10_000_000); // 100 000,00
+        addAccount("ACC0002", 5_000_000);  //  50 000,00
+        addAccount("ACC0003", 2_500_000);  //  25 000,00
     }
 
-    private void addAccount(String id, double initialDeposit) {
+    private void addAccount(String id, long initialDeposit) {
         Account account = new Account(id);
         account.deposit(initialDeposit);
         accounts.put(id, account);
@@ -33,30 +33,30 @@ public class BankService {
         return account;
     }
 
-    public double getBalance(String accountId) {
+    public long getBalance(String accountId) {
         return findAccount(accountId).getBalance();
     }
 
-    public double deposit(String accountId, double amount) {
+    public long deposit(String accountId, long amount) {
         Account account = findAccount(accountId);
         account.deposit(amount);
         return account.getBalance();
     }
 
-    public double withdraw(String accountId, double amount) {
+    public long withdraw(String accountId, long amount) {
         Account account = findAccount(accountId);
         account.withdraw(amount);
         return account.getBalance();
     }
 
-    public void transfer(String fromId, String toId, double amount) {
+    public void transfer(String fromId, String toId, long amount) {
         if (fromId.equals(toId)) {
             throw new IllegalArgumentException("Les deux comptes doivent être différents");
         }
         Account from = findAccount(fromId);
         Account to = findAccount(toId);
 
-        // Always lock in the same order (by id) to avoid deadlocks
+        // Toujours verrouiller dans le même ordre (par id) pour éviter les deadlocks
         Account first = fromId.compareTo(toId) < 0 ? from : to;
         Account second = first == from ? to : from;
 

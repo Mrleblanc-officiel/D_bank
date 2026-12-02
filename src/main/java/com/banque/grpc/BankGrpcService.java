@@ -48,7 +48,7 @@ public class BankGrpcService extends BankServiceGrpc.BankServiceImplBase {
         });
     }
 
-    // Server streaming: one message per transaction
+    // Server streaming : un message par transaction
     @Override
     public void getHistory(AccountRequest request, StreamObserver<Transaction> observer) {
         try {
@@ -66,14 +66,14 @@ public class BankGrpcService extends BankServiceGrpc.BankServiceImplBase {
         }
     }
 
-    private BalanceReply balanceReply(String accountId, double balance) {
+    private BalanceReply balanceReply(String accountId, long balance) {
         return BalanceReply.newBuilder()
                 .setAccountId(accountId)
                 .setBalance(balance)
                 .build();
     }
 
-    // Sends a single response, or the matching gRPC error
+    // Envoie une seule réponse, ou l'erreur gRPC correspondante
     private <T> void reply(StreamObserver<T> observer, Supplier<T> action) {
         try {
             observer.onNext(action.get());

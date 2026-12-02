@@ -33,23 +33,23 @@ public class BankClientTest {
 
             // 1. Consulter un solde
             BalanceReply balance = stub.getBalance(account("ACC0001"));
-            System.out.println("1. GetBalance ACC0001 -> " + balance.getBalance());
+            System.out.println("1. GetBalance ACC0001 -> " + fmt(balance.getBalance()));
 
-            // 2. Déposer
-            BalanceReply deposit = stub.deposit(amount("ACC0001", 5_000));
-            System.out.println("2. Deposit 5000 sur ACC0001 -> nouveau solde " + deposit.getBalance());
+            // 2. Déposer 5 000,00
+            BalanceReply deposit = stub.deposit(amount("ACC0001", 500_000));
+            System.out.println("2. Deposit 5000,00 sur ACC0001 -> nouveau solde " + fmt(deposit.getBalance()));
 
-            // 3. Retirer
-            BalanceReply withdraw = stub.withdraw(amount("ACC0001", 2_000));
-            System.out.println("3. Withdraw 2000 sur ACC0001 -> nouveau solde " + withdraw.getBalance());
+            // 3. Retirer 2 000,00
+            BalanceReply withdraw = stub.withdraw(amount("ACC0001", 200_000));
+            System.out.println("3. Withdraw 2000,00 sur ACC0001 -> nouveau solde " + fmt(withdraw.getBalance()));
 
-            // 4. Virer entre comptes
+            // 4. Virer 10 000,00
             TransferReply transfer = stub.transfer(TransferRequest.newBuilder()
                     .setFromAccount("ACC0001")
                     .setToAccount("ACC0002")
-                    .setAmount(10_000)
+                    .setAmount(1_000_000)
                     .build());
-            System.out.println("4. Transfer 10000 ACC0001 -> ACC0002 : " + transfer.getMessage());
+            System.out.println("4. Transfer 10000,00 ACC0001 -> ACC0002 : " + transfer.getMessage());
 
             // 5. Historique en streaming
             System.out.println("5. GetHistory ACC0001 (streaming) :");
@@ -57,15 +57,15 @@ public class BankClientTest {
             while (history.hasNext()) {
                 Transaction t = history.next();
                 System.out.println("   " + t.getDate() + " | " + t.getType()
-                        + " | " + t.getAmount() + " | solde après : " + t.getBalanceAfter());
+                        + " | " + fmt(t.getAmount()) + " | solde après : " + fmt(t.getBalanceAfter()));
             }
 
             // Cas d'erreur
             System.out.println("\n=== Cas d'erreur ===");
             tryCall("Compte inexistant", () -> stub.getBalance(account("XXX")));
-            tryCall("Solde insuffisant", () -> stub.withdraw(amount("ACC0003", 99_999_999)));
+            tryCall("Solde insuffisant", () -> stub.withdraw(amount("ACC0003", 999_999_999)));
             tryCall("Montant négatif", () -> stub.deposit(amount("ACC0003", -5)));
-            tryCall("Montant NaN", () -> stub.deposit(amount("ACC0003", Double.NaN)));
+            tryCall("Montant zéro", () -> stub.deposit(amount("ACC0003", 0)));
 
             // Mesure : temps moyen de 1000 appels
             System.out.println("\n=== Mesure : " + CALLS + " appels GetBalance ===");
@@ -85,12 +85,17 @@ public class BankClientTest {
         }
     }
 
+    // Centimes -> texte lisible (affichage uniquement)
+    private static String fmt(long cents) {
+        return String.format("%,.2f", cents / 100.0);
+    }
+
     private static AccountRequest account(String id) {
         return AccountRequest.newBuilder().setAccountId(id).build();
     }
 
-    private static AmountRequest amount(String id, double amount) {
-        return AmountRequest.newBuilder().setAccountId(id).setAmount(amount).build();
+    private static AmountRequest amount(String id, long cents) {
+        return AmountRequest.newBuilder().setAccountId(id).setAmount(cents).build();
     }
 
     private static void tryCall(String label, Runnable call) {
