@@ -9,6 +9,9 @@ service BankService {
   rpc Withdraw   (AmountRequest)   returns (BalanceReply);
   rpc Transfer   (TransferRequest) returns (TransferReply);
   rpc GetHistory (AccountRequest)  returns (stream Transaction);
+
+  // Authentification : SEUL appel accepté sans jeton. Renvoie un jeton à joindre aux autres appels.
+  rpc Login      (LoginRequest)    returns (LoginReply);
 }
 
 // Tous les montants sont en CENTIMES (10000 = 100,00)
@@ -43,4 +46,16 @@ message Transaction {
   int64 amount = 2;
   string date = 3;
   int64 balance_after = 4;
+}
+
+message LoginRequest {
+  string username = 1;
+  string password = 2; // en clair sur le fil tant que TLS n'est pas activé (étape ultérieure)
+}
+
+message LoginReply {
+  string token = 1;              // jeton de session opaque, à envoyer dans l'en-tête "authorization: Bearer <jeton>"
+  string username = 2;
+  string full_name = 3;
+  int64 expires_in_seconds = 4;
 }

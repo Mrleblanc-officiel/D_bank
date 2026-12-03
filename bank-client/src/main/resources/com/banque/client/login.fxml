@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- VUE de l'écran de login. Structure : HBox (2 colonnes côte à côte) = formulaire | panneau vert.
+     Maquette d'inspiration : Fillianta. -->
+<?import javafx.geometry.Insets?>
+<?import javafx.scene.control.*?>
+<?import javafx.scene.layout.*?>
+
+<!-- fx:controller : la classe Java liée à cet écran. stylesheets="@login.css" : le style (même dossier). -->
+<HBox xmlns="http://javafx.com/javafx" xmlns:fx="http://javafx.com/fxml"
+      fx:controller="com.banque.client.LoginController"
+      stylesheets="@login.css" styleClass="login-root">
+
+    <!-- COLONNE GAUCHE : le formulaire -->
+    <VBox styleClass="left" prefWidth="440" minWidth="380" alignment="CENTER_LEFT" spacing="6">
+        <padding><Insets top="40" right="52" bottom="40" left="52"/></padding>
+
+        <Label text="D" styleClass="logo"/>
+        <Label text="Bienvenue sur DAOBANK" styleClass="title"/>
+        <Label text="Connectez-vous pour gérer vos comptes" styleClass="subtitle"/>
+
+        <Label text="Identifiant" styleClass="field-label"/>
+        <TextField fx:id="usernameField" promptText="Votre identifiant"/>
+
+        <Label text="Mot de passe" styleClass="field-label"/>
+        <PasswordField fx:id="passwordField" promptText="Votre mot de passe"/>
+
+        <!-- Caché au départ : visible=false (invisible) + managed=false (ne prend pas de place) -->
+        <Label fx:id="errorLabel" styleClass="error" visible="false" managed="false" wrapText="true"/>
+
+        <Button fx:id="loginButton" text="Se connecter" styleClass="primary"
+                maxWidth="Infinity" defaultButton="true" onAction="#handleLogin"/>
+    </VBox>
+
+    <!-- COLONNE DROITE : panneau décoratif vert. HBox.hgrow="ALWAYS" = prend toute la largeur restante. -->
+    <StackPane styleClass="right" HBox.hgrow="ALWAYS">
+        <VBox alignment="CENTER_LEFT" spacing="10" maxWidth="380">
+            <Label text="La banque coopérative," styleClass="slogan"/>
+            <Label text="simple et sûre." styleClass="slogan-accent"/>
+            <Label text="Consultez, déposez, retirez et virez en toute confiance." styleClass="slogan-sub" wrapText="true"/>
+        </VBox>
+    </StackPane>
+</HBox>

@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Écran provisoire : confirme que le login fonctionne. Le vrai tableau de bord (maquette Bankio) : étape 5. -->
+<?import javafx.scene.control.*?>
+<?import javafx.scene.layout.*?>
+
+<VBox xmlns="http://javafx.com/javafx" xmlns:fx="http://javafx.com/fxml"
+      fx:controller="com.banque.client.DashboardController"
+      stylesheets="@dashboard.css" styleClass="dash-root" alignment="CENTER" spacing="14">
+    <Label fx:id="welcomeLabel" styleClass="welcome"/>
+    <Label text="Connexion réussie. Le tableau de bord arrive à l'étape 5." styleClass="hint"/>
+    <Button text="Se déconnecter" styleClass="primary" onAction="#handleLogout"/>
+</VBox>

@@ -4,11 +4,15 @@ import com.banque.grpc.AccountRequest;
 import com.banque.grpc.AmountRequest;
 import com.banque.grpc.BalanceReply;
 import com.banque.grpc.BankServiceGrpc;
+import com.banque.grpc.LoginReply;
+import com.banque.grpc.LoginRequest;
 import com.banque.grpc.Transaction;
 import com.banque.grpc.TransferReply;
 import com.banque.grpc.TransferRequest;
 import io.grpc.ManagedChannel;
 import io.grpc.ManagedChannelBuilder;
+import io.grpc.Metadata;
+import io.grpc.stub.MetadataUtils;
 import io.grpc.StatusRuntimeException;
 
 import java.util.Iterator;
@@ -26,7 +30,14 @@ public class BankClientTest {
         ManagedChannel channel = ManagedChannelBuilder.forAddress(host, PORT)
                 .usePlaintext()
                 .build();
-        BankServiceGrpc.BankServiceBlockingStub stub = BankServiceGrpc.newBlockingStub(channel);
+        if (args.length < 3) {
+            System.out.println("Usage : BankClientTest <hôte> <identifiant> <motdepasse>");
+            channel.shutdownNow();
+            return;
+        }
+        // Connexion : on obtient un jeton, puis TOUS les appels suivants le portent dans leurs en-têtes
+        BankServiceGrpc.BankServiceBlockingStub stub = login(channel, args[1], args[2]);
+        if (stub == null) { channel.shutdownNow(); return; }
 
         try {
             System.out.println("=== Test des 5 opérations (serveur : " + host + ":" + PORT + ") ===\n");
@@ -62,6 +73,10 @@ public class BankClientTest {
 
             // Cas d'erreur
             System.out.println("\n=== Cas d'erreur ===");
+            tryCall("Compte d'un autre utilisateur", () -> stub.getBalance(account("ACC0002")));
+            tryCall("Sans jeton", () -> BankServiceGrpc.newBlockingStub(channel).getBalance(account("ACC0001")));
+            tryCall("Mauvais mot de passe", () -> BankServiceGrpc.newBlockingStub(channel)
+                    .login(LoginRequest.newBuilder().setUsername(args[1]).setPassword("faux").build()));
             tryCall("Compte inexistant", () -> stub.getBalance(account("XXX")));
             tryCall("Solde insuffisant", () -> stub.withdraw(amount("ACC0003", 999_999_999)));
             tryCall("Montant négatif", () -> stub.deposit(amount("ACC0003", -5)));
@@ -88,6 +103,22 @@ public class BankClientTest {
     // Centimes -> texte lisible (affichage uniquement)
     private static String fmt(long cents) {
         return String.format("%,.2f", cents / 100.0);
+    }
+
+    /** Appelle Login puis renvoie un stub qui joint le jeton à chaque appel ; null si la connexion échoue. */
+    private static BankServiceGrpc.BankServiceBlockingStub login(ManagedChannel channel, String user, String password) {
+        try {
+            LoginReply session = BankServiceGrpc.newBlockingStub(channel)
+                    .login(LoginRequest.newBuilder().setUsername(user).setPassword(password).build());
+            Metadata headers = new Metadata();
+            headers.put(Metadata.Key.of("authorization", Metadata.ASCII_STRING_MARSHALLER), "Bearer " + session.getToken());
+            System.out.println("Connecté en tant que " + session.getFullName() + "\n");
+            return BankServiceGrpc.newBlockingStub(channel)
+                    .withInterceptors(MetadataUtils.newAttachHeadersInterceptor(headers));
+        } catch (StatusRuntimeException e) {
+            System.out.println("Connexion refusée : " + e.getStatus());
+            return null;
+        }
     }
 
     private static AccountRequest account(String id) {

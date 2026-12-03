@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- MODULE bank-client : le client JavaFX. ÉTAPE 2 : ajout d'OpenJFX et du plugin de lancement. -->
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+    <parent>
+        <groupId>org.example</groupId><artifactId>banque</artifactId><version>1.0-SNAPSHOT</version>
+    </parent>
+    <artifactId>bank-client</artifactId>
+
+    <properties>
+        <!-- Version d'OpenJFX (JavaFX n'est plus fourni avec le JDK depuis Java 11).
+             Si Maven ne la trouve pas, prends la dernière 21.0.x sur https://openjfx.io -->
+        <javafx.version>21.0.5</javafx.version>
+    </properties>
+
+    <dependencies>
+        <dependency> <!-- le MÊME contrat que le serveur -->
+            <groupId>org.example</groupId><artifactId>bank-proto</artifactId><version>${project.version}</version>
+        </dependency>
+        <dependency> <!-- transport gRPC -->
+            <groupId>io.grpc</groupId><artifactId>grpc-netty-shaded</artifactId><version>${grpc.version}</version>
+        </dependency>
+        <dependency> <!-- JavaFX : Application, Stage, Scene, Label, Button... (FXML viendra à l'étape 3) -->
+            <groupId>org.openjfx</groupId><artifactId>javafx-controls</artifactId><version>${javafx.version}</version>
+        </dependency>
+        <dependency> <!-- FXML : permet de décrire l'écran en XML (ÉTAPE 3) -->
+            <groupId>org.openjfx</groupId><artifactId>javafx-fxml</artifactId><version>${javafx.version}</version>
+        </dependency>
+    </dependencies>
+
+    <build>
+        <plugins>
+            <plugin>
+                <!-- Ajoute la commande « mvn javafx:run » : lance JavaFX avec les bons paramètres -->
+                <groupId>org.openjfx</groupId><artifactId>javafx-maven-plugin</artifactId><version>0.0.8</version>
+                <configuration>
+                    <mainClass>com.banque.client.Main</mainClass>
+                </configuration>
+            </plugin>
+        </plugins>
+    </build>
+</project>

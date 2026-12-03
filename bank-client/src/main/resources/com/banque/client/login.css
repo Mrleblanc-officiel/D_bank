@@ -1,0 +1,32 @@
+/* STYLE de l'écran de login. Le CSS JavaFX ressemble au CSS web mais les propriétés commencent par -fx- */
+
+.login-root   { -fx-background-color: white; -fx-padding: 16; }
+
+/* --- Colonne gauche --- */
+.left         { -fx-background-color: white; }
+.logo         { -fx-background-color: linear-gradient(to bottom right, #0b3d2e, #1f7a5a);
+                -fx-background-radius: 14; -fx-text-fill: white; -fx-font-size: 30px;
+                -fx-font-weight: bold; -fx-alignment: center; -fx-min-width: 56; -fx-min-height: 56; }
+.title        { -fx-font-size: 26px; -fx-font-weight: bold; -fx-text-fill: #14201b; -fx-padding: 22 0 0 0; }
+.subtitle     { -fx-font-size: 14px; -fx-text-fill: #6b7a73; -fx-padding: 0 0 18 0; }
+.field-label  { -fx-font-size: 13px; -fx-font-weight: bold; -fx-text-fill: #14201b; -fx-padding: 12 0 0 0; }
+
+.text-field, .password-field {
+    -fx-background-color: white; -fx-background-radius: 8;
+    -fx-border-color: #d5dbd8; -fx-border-radius: 8; -fx-padding: 11 12; -fx-font-size: 14px;
+}
+.text-field:focused, .password-field:focused { -fx-border-color: #1f7a5a; -fx-border-width: 1.5; }
+
+.error        { -fx-text-fill: #b42318; -fx-font-size: 13px; -fx-padding: 8 0 0 0; }
+
+.primary      { -fx-background-color: linear-gradient(to right, #0b3d2e, #1f7a5a); -fx-text-fill: white;
+                -fx-font-size: 15px; -fx-background-radius: 8; -fx-padding: 13; -fx-cursor: hand; }
+.primary:hover   { -fx-opacity: 0.9; }
+.primary:pressed { -fx-opacity: 0.8; }
+
+/* --- Colonne droite (dégradé vert façon maquette) --- */
+.right        { -fx-background-color: linear-gradient(to bottom right, #05241b, #14684c);
+                -fx-background-radius: 20; }
+.slogan       { -fx-font-size: 34px; -fx-font-style: italic; -fx-font-family: "Serif"; -fx-text-fill: #d8efe5; }
+.slogan-accent{ -fx-font-size: 44px; -fx-font-family: "Serif"; -fx-font-weight: bold; -fx-text-fill: white; }
+.slogan-sub   { -fx-font-size: 15px; -fx-text-fill: #a9cfbf; -fx-padding: 14 0 0 0; }
