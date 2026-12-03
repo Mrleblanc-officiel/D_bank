@@ -12,6 +12,9 @@ service BankService {
 
   // Authentification : SEUL appel accepté sans jeton. Renvoie un jeton à joindre aux autres appels.
   rpc Login      (LoginRequest)    returns (LoginReply);
+
+  // Liste les comptes de l'utilisateur CONNECTÉ (l'identité vient du jeton, rien à préciser dans la requête).
+  rpc ListAccounts (ListAccountsRequest) returns (ListAccountsReply);
 }
 
 // Tous les montants sont en CENTIMES (10000 = 100,00)
@@ -58,4 +61,15 @@ message LoginReply {
   string username = 2;
   string full_name = 3;
   int64 expires_in_seconds = 4;
+}
+
+message ListAccountsRequest {}          // vide : « mes comptes » se déduit du jeton
+
+message AccountInfo {
+  string account_id = 1;
+  int64 balance = 2;                    // centimes
+}
+
+message ListAccountsReply {
+  repeated AccountInfo accounts = 1;    // repeated = liste
 }

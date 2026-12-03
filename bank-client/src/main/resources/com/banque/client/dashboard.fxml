@@ -1,12 +1,62 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<!-- Écran provisoire : confirme que le login fonctionne. Le vrai tableau de bord (maquette Bankio) : étape 5. -->
+<!-- Tableau de bord = Bankio (barre latérale + carte de solde) + Nummus (liste des comptes à gauche, détail à droite).
+     BorderPane : 5 zones (haut, bas, gauche, droite, centre) ; on utilise gauche + centre. -->
+<?import javafx.geometry.Insets?>
 <?import javafx.scene.control.*?>
 <?import javafx.scene.layout.*?>
 
-<VBox xmlns="http://javafx.com/javafx" xmlns:fx="http://javafx.com/fxml"
-      fx:controller="com.banque.client.DashboardController"
-      stylesheets="@dashboard.css" styleClass="dash-root" alignment="CENTER" spacing="14">
-    <Label fx:id="welcomeLabel" styleClass="welcome"/>
-    <Label text="Connexion réussie. Le tableau de bord arrive à l'étape 5." styleClass="hint"/>
-    <Button text="Se déconnecter" styleClass="primary" onAction="#handleLogout"/>
-</VBox>
+<BorderPane xmlns="http://javafx.com/javafx" xmlns:fx="http://javafx.com/fxml"
+            fx:controller="com.banque.client.DashboardController"
+            stylesheets="@dashboard.css" styleClass="dash-root">
+
+    <!-- BARRE LATÉRALE -->
+    <left>
+        <VBox styleClass="sidebar" prefWidth="230" minWidth="200" spacing="6">
+            <padding><Insets top="26" right="20" bottom="24" left="20"/></padding>
+            <HBox alignment="CENTER_LEFT" spacing="10">
+                <Label text="D" styleClass="logo"/>
+                <Label text="DAOBANK" styleClass="brand"/>
+            </HBox>
+            <Label text="MENU" styleClass="menu-title"/>
+            <Label text="Mes comptes" styleClass="menu-active" maxWidth="Infinity"/>
+            <Region VBox.vgrow="ALWAYS"/>  <!-- ressort : pousse la suite vers le bas -->
+            <Label fx:id="userLabel" styleClass="user"/>
+            <Button text="Se déconnecter" styleClass="secondary" maxWidth="Infinity" onAction="#handleLogout"/>
+        </VBox>
+    </left>
+
+    <!-- CONTENU : liste des comptes | détail -->
+    <center>
+        <HBox spacing="22" styleClass="content">
+            <padding><Insets top="26" right="28" bottom="24" left="28"/></padding>
+
+            <VBox prefWidth="300" minWidth="250" maxWidth="340" spacing="8">
+                <Label text="Mes comptes" styleClass="h1"/>
+                <Label text="Sélectionnez un compte pour voir son détail." styleClass="muted" wrapText="true"/>
+                <ListView fx:id="accountsList" VBox.vgrow="ALWAYS" styleClass="accounts"/>
+            </VBox>
+
+            <VBox HBox.hgrow="ALWAYS" spacing="14">
+                <Label fx:id="detailTitle" text="Détail du compte" styleClass="h1"/>
+
+                <VBox styleClass="balance-card" spacing="4">
+                    <Label text="Solde disponible" styleClass="balance-caption"/>
+                    <Label fx:id="balanceLabel" text="—" styleClass="balance-value"/>
+                </VBox>
+
+                <Label text="Historique (reçu en flux depuis le serveur)" styleClass="h2"/>
+                <TableView fx:id="historyTable" VBox.vgrow="ALWAYS">
+                    <columns>
+                        <TableColumn fx:id="dateColumn" text="Date" prefWidth="170" sortable="false"/>
+                        <TableColumn fx:id="typeColumn" text="Type" prefWidth="110" sortable="false"/>
+                        <TableColumn fx:id="amountColumn" text="Montant" prefWidth="190" sortable="false"/>
+                        <TableColumn fx:id="balanceAfterColumn" text="Solde après" prefWidth="190" sortable="false"/>
+                    </columns>
+                    <placeholder><Label text="Aucune transaction"/></placeholder>
+                </TableView>
+
+                <Label fx:id="messageLabel" styleClass="error" visible="false" managed="false" wrapText="true"/>
+            </VBox>
+        </HBox>
+    </center>
+</BorderPane>

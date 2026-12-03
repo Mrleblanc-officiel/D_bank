@@ -4,6 +4,9 @@ import com.banque.grpc.AccountRequest;
 import com.banque.grpc.AmountRequest;
 import com.banque.grpc.BalanceReply;
 import com.banque.grpc.BankServiceGrpc;
+import com.banque.grpc.AccountInfo;
+import com.banque.grpc.ListAccountsReply;
+import com.banque.grpc.ListAccountsRequest;
 import com.banque.grpc.LoginReply;
 import com.banque.grpc.LoginRequest;
 import com.banque.grpc.Transaction;
@@ -63,6 +66,10 @@ public class BankClientTest {
             System.out.println("4. Transfer 10000,00 ACC0001 -> ACC0002 : " + transfer.getMessage());
 
             // 5. Historique en streaming
+            ListAccountsReply accounts = stub.listAccounts(ListAccountsRequest.getDefaultInstance());
+            System.out.println("4b. ListAccounts -> " + accounts.getAccountsCount() + " compte(s) :");
+            for (AccountInfo a : accounts.getAccountsList()) System.out.println("    " + a.getAccountId() + " : " + fmt(a.getBalance()));
+
             System.out.println("5. GetHistory ACC0001 (streaming) :");
             Iterator<Transaction> history = stub.getHistory(account("ACC0001"));
             while (history.hasNext()) {

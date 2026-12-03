@@ -3,6 +3,7 @@ package com.banque.grpc;
 import com.banque.auth.SessionStore;
 import com.banque.auth.User;
 import com.banque.auth.UserRepository;
+import com.banque.model.AccountSummary;
 import com.banque.model.TransactionRecord;
 import com.banque.service.BankService;
 import io.grpc.Status;
@@ -100,6 +101,17 @@ public class BankGrpcService extends BankServiceGrpc.BankServiceImplBase {
         } catch (RuntimeException e) {
             sendError(observer, e);
         }
+    }
+
+    @Override
+    public void listAccounts(ListAccountsRequest request, StreamObserver<ListAccountsReply> observer) {
+        reply(observer, () -> {
+            ListAccountsReply.Builder builder = ListAccountsReply.newBuilder();
+            for (AccountSummary a : bankService.listAccounts(currentUserId())) {
+                builder.addAccounts(AccountInfo.newBuilder().setAccountId(a.id()).setBalance(a.balance()));
+            }
+            return builder.build();
+        });
     }
 
     /**

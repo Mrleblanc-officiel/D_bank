@@ -1,6 +1,7 @@
 package com.banque.service;
 
 import com.banque.db.Database;
+import com.banque.model.AccountSummary;
 import com.banque.model.TransactionRecord;
 
 import java.sql.Connection;
@@ -107,6 +108,20 @@ public class BankService {
                         list.add(new TransactionRecord(rs.getString(1), rs.getLong(2),
                                 rs.getTimestamp(3).toLocalDateTime(), rs.getLong(4)));
                     }
+                }
+            }
+            return list;
+        });
+    }
+
+    /** Les comptes de l'appelant UNIQUEMENT : le filtre owner_id est dans la requête. */
+    public List<AccountSummary> listAccounts(long userId) {
+        return inTransaction(c -> {
+            List<AccountSummary> list = new ArrayList<>();
+            try (PreparedStatement ps = c.prepareStatement("SELECT id, balance FROM accounts WHERE owner_id = ? ORDER BY id")) {
+                ps.setLong(1, userId);
+                try (ResultSet rs = ps.executeQuery()) {
+                    while (rs.next()) list.add(new AccountSummary(rs.getString(1), rs.getLong(2)));
                 }
             }
             return list;
