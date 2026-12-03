@@ -1,46 +1,201 @@
-/* Palette : vert profond #0b3d2e -> #1f7a5a ; fond #f4f6f5 ; texte #14201b ; gris #6b7a73 */
-.dash-root { -fx-background-color: #f4f6f5; }
+/* DAOBANK — tableau de bord. Les identifiants FXML et les contrôleurs restent inchangés. */
+.dash-root { -fx-background-color: #f3f6f4; }
 
-/* --- barre latérale --- */
-.sidebar     { -fx-background-color: white; -fx-border-color: #e3e8e5; -fx-border-width: 0 1 0 0; }
-.logo        { -fx-background-color: linear-gradient(to bottom right, #0b3d2e, #1f7a5a); -fx-background-radius: 10;
-               -fx-text-fill: white; -fx-font-size: 20px; -fx-font-weight: bold; -fx-alignment: center;
-               -fx-min-width: 38; -fx-min-height: 38; }
-.brand       { -fx-font-size: 18px; -fx-font-weight: bold; -fx-text-fill: #14201b; }
-.menu-title  { -fx-font-size: 11px; -fx-font-weight: bold; -fx-text-fill: #8a9992; -fx-padding: 26 0 4 4; }
-.menu-active { -fx-background-color: #0b3d2e; -fx-background-radius: 8; -fx-text-fill: white;
-               -fx-font-size: 14px; -fx-padding: 11 14; }
-.user        { -fx-font-size: 13px; -fx-font-weight: bold; -fx-text-fill: #14201b; -fx-padding: 0 0 6 2; }
-.secondary   { -fx-background-color: white; -fx-border-color: #d5dbd8; -fx-border-radius: 8; -fx-background-radius: 8;
-               -fx-text-fill: #14201b; -fx-padding: 10; -fx-cursor: hand; }
-.secondary:hover { -fx-background-color: #f4f6f5; }
+/* Barre latérale */
+.sidebar {
+    -fx-background-color: #ffffff;
+    -fx-border-color: #e5ebe7;
+    -fx-border-width: 0 1 0 0;
+}
+.logo {
+    -fx-background-color: linear-gradient(to bottom right, #0b3d2e, #218363);
+    -fx-background-radius: 11;
+    -fx-text-fill: white;
+    -fx-font-size: 20px;
+    -fx-font-weight: bold;
+    -fx-alignment: center;
+    -fx-min-width: 40;
+    -fx-min-height: 40;
+}
+.brand { -fx-font-size: 17px; -fx-font-weight: bold; -fx-text-fill: #17372b; }
+.menu-title { -fx-font-size: 10px; -fx-font-weight: bold; -fx-text-fill: #9aa79f; -fx-padding: 27 0 5 5; -fx-letter-spacing: 1px; }
+.menu-active {
+    -fx-background-color: linear-gradient(to right, #0b3d2e, #145b43);
+    -fx-background-radius: 9;
+    -fx-text-fill: white;
+    -fx-font-size: 13px;
+    -fx-font-weight: bold;
+    -fx-padding: 12 14;
+}
+.user { -fx-font-size: 12px; -fx-font-weight: bold; -fx-text-fill: #243a30; -fx-padding: 0 0 7 2; }
+.secondary {
+    -fx-background-color: #ffffff;
+    -fx-border-color: #dce5df;
+    -fx-border-radius: 9;
+    -fx-background-radius: 9;
+    -fx-text-fill: #263b31;
+    -fx-font-size: 12px;
+    -fx-padding: 10 15;
+    -fx-cursor: hand;
+}
+.secondary:hover { -fx-background-color: #f2f7f4; -fx-border-color: #b9cec2; }
 
-/* --- titres --- */
-.h1    { -fx-font-size: 22px; -fx-font-weight: bold; -fx-text-fill: #14201b; }
-.h2    { -fx-font-size: 15px; -fx-font-weight: bold; -fx-text-fill: #14201b; -fx-padding: 6 0 0 0; }
-.muted { -fx-font-size: 13px; -fx-text-fill: #6b7a73; }
-.error { -fx-text-fill: #b42318; -fx-font-size: 13px; }
+/* Titres et textes */
+.h1 { -fx-font-size: 21px; -fx-font-weight: bold; -fx-text-fill: #172c23; }
+.h2 { -fx-font-size: 14px; -fx-font-weight: bold; -fx-text-fill: #20392d; -fx-padding: 5 0 1 0; }
+.muted { -fx-font-size: 12px; -fx-text-fill: #829087; }
 
-/* --- liste des comptes (style Nummus : la carte sélectionnée est colorée) --- */
-.accounts, .accounts .list-view { -fx-background-color: transparent; -fx-background-insets: 0; -fx-padding: 0; }
-.accounts .list-cell { -fx-background-color: white; -fx-background-radius: 10; -fx-padding: 14 16;
-                       -fx-border-color: #e3e8e5; -fx-border-radius: 10; }
+/* Liste des comptes */
+.accounts, .accounts .list-view { -fx-background-color: transparent; -fx-background-insets: 0; -fx-padding: 2 2 2 0; }
+.accounts .list-cell {
+    -fx-background-color: white;
+    -fx-background-radius: 11;
+    -fx-padding: 15 15;
+    -fx-border-color: #e4ebe6;
+    -fx-border-radius: 11;
+    -fx-border-width: 1;
+}
 .accounts .list-cell:empty { -fx-background-color: transparent; -fx-border-color: transparent; }
-.accounts .list-cell:filled:selected { -fx-background-color: linear-gradient(to right, #0b3d2e, #1f7a5a); -fx-border-color: transparent; }
-.account-id      { -fx-font-size: 15px; -fx-font-weight: bold; -fx-text-fill: #14201b; }
-.account-balance { -fx-font-size: 13px; -fx-text-fill: #6b7a73; }
-.list-cell:filled:selected .account-id,
-.list-cell:filled:selected .account-balance { -fx-text-fill: white; }
+.accounts .list-cell:filled:selected {
+    -fx-background-color: linear-gradient(to right, #0b3d2e, #1b7656);
+    -fx-border-color: transparent;
+    -fx-effect: dropshadow(gaussian, rgba(13,75,54,0.14), 9, 0.10, 0, 3);
+}
+.account-id { -fx-font-size: 13px; -fx-font-weight: bold; -fx-text-fill: #20372c; }
+.account-balance { -fx-font-size: 11px; -fx-text-fill: #829087; }
+.list-cell:filled:selected .account-id, .list-cell:filled:selected .account-balance { -fx-text-fill: white; }
 
-/* --- carte de solde (style Bankio) --- */
-.balance-card    { -fx-background-color: linear-gradient(to bottom right, #05241b, #14684c); -fx-background-radius: 14; -fx-padding: 22 26; }
-.balance-caption { -fx-font-size: 13px; -fx-text-fill: #a9cfbf; }
-.balance-value   { -fx-font-size: 34px; -fx-font-weight: bold; -fx-text-fill: white; }
+/* Solde */
+.balance-card {
+    -fx-background-color: linear-gradient(to bottom right, #06291f, #0d6045 70%, #167354);
+    -fx-background-radius: 15;
+    -fx-padding: 23 25;
+    -fx-effect: dropshadow(gaussian, rgba(11,61,46,0.13), 15, 0.10, 0, 5);
+}
+.balance-caption { -fx-font-size: 11px; -fx-text-fill: #b4d8c8; }
+.balance-value { -fx-font-size: 32px; -fx-font-weight: bold; -fx-text-fill: white; }
 
-/* --- tableau d'historique --- */
-.table-view .column-header-background { -fx-background-color: #eef2f0; }
-.table-view .column-header .label     { -fx-font-size: 12px; -fx-text-fill: #6b7a73; -fx-font-weight: bold; }
-.table-row-cell                        { -fx-background-color: white; -fx-border-color: transparent transparent #eef2f0 transparent; }
-.table-cell                            { -fx-padding: 9 10; -fx-text-fill: #14201b; }
-.amount-in  { -fx-text-fill: #0b8a5a; -fx-font-weight: bold; }
-.amount-out { -fx-text-fill: #b42318; -fx-font-weight: bold; }
+/* Historique */
+.table-view {
+    -fx-background-color: white;
+    -fx-background-radius: 11;
+    -fx-border-color: #e1e9e4;
+    -fx-border-radius: 11;
+    -fx-padding: 2;
+    -fx-table-cell-border-color: #edf1ee;
+}
+.table-view .column-header-background { -fx-background-color: #f1f5f2; -fx-background-radius: 10 10 0 0; }
+.table-view .column-header { -fx-background-color: transparent; -fx-size: 37px; -fx-border-color: transparent transparent #e5ebe7 transparent; }
+.table-view .column-header .label { -fx-font-size: 11px; -fx-text-fill: #78877e; -fx-font-weight: bold; }
+.table-row-cell { -fx-background-color: white; -fx-border-color: transparent transparent #edf1ee transparent; -fx-cell-size: 37px; }
+.table-row-cell:odd { -fx-background-color: #fcfdfc; }
+.table-row-cell:selected { -fx-background-color: #e8f3ed; }
+.table-cell { -fx-padding: 8 10; -fx-font-size: 11px; -fx-text-fill: #304238; }
+.table-view .placeholder .label { -fx-text-fill: #9aa69f; -fx-font-size: 12px; }
+.amount-in { -fx-text-fill: #138258; -fx-font-weight: bold; }
+.amount-out { -fx-text-fill: #bd443b; -fx-font-weight: bold; }
+
+/* Messages métier */
+.error, .success { -fx-font-size: 12px; -fx-padding: 9 12; -fx-background-radius: 8; }
+.error { -fx-text-fill: #a52b25; -fx-background-color: #fff0ee; }
+.success { -fx-text-fill: #126b49; -fx-background-color: #e8f5ed; }
+
+/* Actions */
+.actions .primary {
+    -fx-background-color: linear-gradient(to right, #0b3d2e, #1d7657);
+    -fx-text-fill: white;
+    -fx-font-size: 12px;
+    -fx-font-weight: bold;
+    -fx-background-radius: 9;
+    -fx-padding: 11 19;
+    -fx-cursor: hand;
+}
+.actions .primary:hover { -fx-background-color: linear-gradient(to right, #104b38, #238866); }
+.actions .secondary { -fx-padding: 10 17; }
+.actions .button:disabled { -fx-opacity: 0.45; }
+
+/* Dialogues dépôt, retrait et virement */
+.op-dialog { -fx-background-color: white; }
+.op-dialog .header-panel { -fx-background-color: #0b3d2e; -fx-padding: 14 18; }
+.op-dialog .header-panel .label { -fx-text-fill: white; -fx-font-size: 14px; -fx-font-weight: bold; }
+.op-dialog .field-label { -fx-font-size: 12px; -fx-font-weight: bold; -fx-text-fill: #263d31; -fx-padding: 8 0 0 0; }
+.op-dialog .text-field { -fx-background-radius: 8; -fx-border-color: #dce5df; -fx-border-radius: 8; -fx-padding: 10 12; -fx-font-size: 13px; }
+.op-dialog .text-field:focused { -fx-border-color: #238363; -fx-border-width: 1.5; }
+.op-dialog .combo-box-base { -fx-background-color: white; -fx-background-radius: 8; -fx-border-color: #dce5df; -fx-border-radius: 8; }
+.op-dialog .combo-box-base .text-field { -fx-background-color: transparent; -fx-border-color: transparent; }
+.op-dialog .button { -fx-background-radius: 8; -fx-cursor: hand; -fx-padding: 8 18; }
+.op-dialog .button:default { -fx-background-color: linear-gradient(to right, #0b3d2e, #1d7657); -fx-text-fill: white; }
+.dialog-error { -fx-text-fill: #a52b25; -fx-font-size: 12px; -fx-padding: 6 0 0 0; }
+
+/* ===== DAOBANK VISUAL REFRESH — synthèse et visualisation ===== */
+.content { -fx-background-color: #f5f7f6; }
+.sidebar { -fx-background-color: linear-gradient(to bottom, #ffffff, #fbfdfc); }
+.menu-active { -fx-background-color: linear-gradient(to right, #0b3d2e, #176b50); -fx-background-radius: 9; }
+.logo { -fx-background-radius: 12; -fx-effect: dropshadow(gaussian, rgba(11,61,46,0.18), 9, 0.18, 0, 3); }
+
+.balance-card {
+    -fx-background-color: linear-gradient(to bottom right, #06291f, #0e5a43 62%, #1c8060);
+    -fx-background-radius: 16;
+    -fx-padding: 24 28;
+    -fx-effect: dropshadow(gaussian, rgba(5,36,27,0.14), 16, 0.12, 0, 5);
+}
+.balance-caption { -fx-font-size: 13px; -fx-text-fill: #b9d9cb; }
+.balance-value { -fx-font-size: 35px; -fx-font-weight: bold; -fx-text-fill: white; }
+
+.metrics-row { -fx-alignment: center; }
+.metric-card {
+    -fx-background-color: white;
+    -fx-background-radius: 12;
+    -fx-border-color: #e5ece8;
+    -fx-border-radius: 12;
+    -fx-padding: 13 16;
+    -fx-effect: dropshadow(gaussian, rgba(20,32,27,0.045), 8, 0.08, 0, 2);
+}
+.metric-caption { -fx-font-size: 12px; -fx-text-fill: #73827b; }
+.metric-value { -fx-font-size: 19px; -fx-font-weight: bold; -fx-text-fill: #14201b; }
+.metric-positive { -fx-text-fill: #12805a; }
+.metric-negative { -fx-text-fill: #bd453c; }
+
+.analytics-card {
+    -fx-background-color: white;
+    -fx-background-radius: 14;
+    -fx-border-color: #e5ece8;
+    -fx-border-radius: 14;
+    -fx-padding: 12 18 8 18;
+}
+.analytics-card .h2 { -fx-padding: 0; }
+.chart { -fx-padding: 2; }
+.chart-content { -fx-padding: 4; }
+.chart-plot-background { -fx-background-color: transparent; }
+.chart-legend { -fx-background-color: transparent; }
+.chart-pie-label { -fx-fill: #53645c; -fx-font-size: 11px; }
+.default-color0.chart-pie { -fx-pie-color: #16845e; }
+.default-color1.chart-pie { -fx-pie-color: #d97865; }
+
+.table-view {
+    -fx-background-color: white;
+    -fx-background-radius: 11;
+    -fx-border-color: #e4ebe7;
+    -fx-border-radius: 11;
+    -fx-padding: 2;
+}
+.table-view .column-header-background {
+    -fx-background-color: #f0f5f2;
+    -fx-background-radius: 10 10 0 0;
+}
+.table-view .column-header, .table-view .filler {
+    -fx-background-color: transparent;
+    -fx-size: 38px;
+    -fx-border-color: transparent transparent #e5ece8 transparent;
+}
+.table-row-cell { -fx-cell-size: 39px; }
+.table-row-cell:filled:hover { -fx-background-color: #f4faf6; }
+.table-row-cell:filled:selected { -fx-background-color: #e5f2eb; }
+.table-row-cell:filled:selected .text { -fx-fill: #123c2e; }
+.table-cell { -fx-padding: 8 12; }
+
+.actions .button { -fx-font-weight: bold; -fx-background-radius: 9; }
+.actions .primary { -fx-background-color: linear-gradient(to right, #0b3d2e, #1f7a5a); }
+.actions .primary:hover { -fx-background-color: #176b50; -fx-effect: dropshadow(gaussian, rgba(11,61,46,0.18), 8, 0.12, 0, 2); }
+.actions .secondary:hover { -fx-border-color: #a8c8b8; -fx-text-fill: #0b5b40; }
+.secondary:focused, .primary:focused { -fx-border-color: #6ca88b; -fx-border-width: 1.5; }

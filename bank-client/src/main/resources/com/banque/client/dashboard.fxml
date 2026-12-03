@@ -3,6 +3,7 @@
      BorderPane : 5 zones (haut, bas, gauche, droite, centre) ; on utilise gauche + centre. -->
 <?import javafx.geometry.Insets?>
 <?import javafx.scene.control.*?>
+<?import javafx.scene.chart.PieChart?>
 <?import javafx.scene.layout.*?>
 
 <BorderPane xmlns="http://javafx.com/javafx" xmlns:fx="http://javafx.com/fxml"
@@ -39,23 +40,59 @@
             <VBox HBox.hgrow="ALWAYS" spacing="14">
                 <Label fx:id="detailTitle" text="Détail du compte" styleClass="h1"/>
 
+                <!-- Bandeau de confirmation (vert) ou d'erreur (rouge) : caché au départ -->
+                <Label fx:id="messageLabel" styleClass="error" visible="false" managed="false" wrapText="true" maxWidth="Infinity"/>
+
                 <VBox styleClass="balance-card" spacing="4">
                     <Label text="Solde disponible" styleClass="balance-caption"/>
                     <Label fx:id="balanceLabel" text="—" styleClass="balance-value"/>
                 </VBox>
 
-                <Label text="Historique (reçu en flux depuis le serveur)" styleClass="h2"/>
+                <!-- Opérations (5b dépôt, retrait ; 5c virement) + actualisation -->
+                <HBox spacing="10" alignment="CENTER_LEFT" styleClass="actions">
+                    <Button fx:id="depositButton" text="Déposer" styleClass="primary" onAction="#handleDeposit"/>
+                    <Button fx:id="withdrawButton" text="Retirer" styleClass="secondary" onAction="#handleWithdraw"/>
+                    <Button fx:id="transferButton" text="Virement" styleClass="secondary" onAction="#handleTransfer"/>
+                    <Region HBox.hgrow="ALWAYS"/>
+                    <Button fx:id="refreshButton" text="Actualiser" styleClass="secondary" onAction="#handleRefresh"/>
+                </HBox>
+
+                <!-- INDICATEURS : calculés uniquement à partir des transactions réellement reçues -->
+                <HBox spacing="12" styleClass="metrics-row">
+                    <VBox styleClass="metric-card" HBox.hgrow="ALWAYS" spacing="5">
+                        <Label text="Entrées dans l’historique" styleClass="metric-caption"/>
+                        <Label fx:id="totalInLabel" text="0 FCFA" styleClass="metric-value metric-positive"/>
+                    </VBox>
+                    <VBox styleClass="metric-card" HBox.hgrow="ALWAYS" spacing="5">
+                        <Label text="Sorties dans l’historique" styleClass="metric-caption"/>
+                        <Label fx:id="totalOutLabel" text="0 FCFA" styleClass="metric-value metric-negative"/>
+                    </VBox>
+                    <VBox styleClass="metric-card" HBox.hgrow="ALWAYS" spacing="5">
+                        <Label text="Opérations reçues" styleClass="metric-caption"/>
+                        <Label fx:id="transactionCountLabel" text="0" styleClass="metric-value"/>
+                    </VBox>
+                </HBox>
+
+                <HBox spacing="12" alignment="CENTER_LEFT" styleClass="analytics-row">
+                    <VBox styleClass="analytics-card" HBox.hgrow="ALWAYS" spacing="6">
+                        <Label text="Répartition des mouvements" styleClass="h2"/>
+                        <Label text="Synthèse des crédits et débits reçus pour ce compte" styleClass="muted" wrapText="true"/>
+                        <PieChart fx:id="cashFlowChart" prefHeight="190" minHeight="170"
+                                  legendVisible="true" labelsVisible="false" animated="false"/>
+                    </VBox>
+                </HBox>
+
+                <Label text="Historique des opérations · flux gRPC" styleClass="h2"/>
                 <TableView fx:id="historyTable" VBox.vgrow="ALWAYS">
                     <columns>
                         <TableColumn fx:id="dateColumn" text="Date" prefWidth="170" sortable="false"/>
-                        <TableColumn fx:id="typeColumn" text="Type" prefWidth="110" sortable="false"/>
+                        <TableColumn fx:id="typeColumn" text="Type" prefWidth="145" sortable="false"/>
+                        <TableColumn fx:id="counterpartyColumn" text="Compte lié" prefWidth="155" sortable="false"/>
                         <TableColumn fx:id="amountColumn" text="Montant" prefWidth="190" sortable="false"/>
                         <TableColumn fx:id="balanceAfterColumn" text="Solde après" prefWidth="190" sortable="false"/>
                     </columns>
                     <placeholder><Label text="Aucune transaction"/></placeholder>
                 </TableView>
-
-                <Label fx:id="messageLabel" styleClass="error" visible="false" managed="false" wrapText="true"/>
             </VBox>
         </HBox>
     </center>

@@ -24,7 +24,6 @@ import java.util.concurrent.TimeUnit;
 public class BankClientTest {
 
     private static final int PORT = 50051;
-    private static final int CALLS = 1000;
 
     public static void main(String[] args) throws InterruptedException {
         // Pour tester sur deux machines : passer l'adresse IP du serveur en argument
@@ -88,19 +87,6 @@ public class BankClientTest {
             tryCall("Solde insuffisant", () -> stub.withdraw(amount("ACC0003", 999_999_999)));
             tryCall("Montant négatif", () -> stub.deposit(amount("ACC0003", -5)));
             tryCall("Montant zéro", () -> stub.deposit(amount("ACC0003", 0)));
-
-            // Mesure : temps moyen de 1000 appels
-            System.out.println("\n=== Mesure : " + CALLS + " appels GetBalance ===");
-            for (int i = 0; i < 100; i++) {          // échauffement, non mesuré
-                stub.getBalance(account("ACC0001"));
-            }
-            long start = System.nanoTime();
-            for (int i = 0; i < CALLS; i++) {
-                stub.getBalance(account("ACC0001"));
-            }
-            long elapsed = System.nanoTime() - start;
-            System.out.printf("Total : %.2f ms | Moyenne par appel : %.4f ms%n",
-                    elapsed / 1_000_000.0, elapsed / 1_000_000.0 / CALLS);
 
         } finally {
             channel.shutdown().awaitTermination(5, TimeUnit.SECONDS);

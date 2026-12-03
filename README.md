@@ -1,0 +1,225 @@
+# DAOBANK — application bancaire distribuée (Java / gRPC)
+
+DAOBANK est un projet pédagogique de modernisation d'une application bancaire. Il met en œuvre une architecture client-serveur Java : le serveur expose des opérations bancaires au moyen de gRPC et le client propose une interface graphique JavaFX.
+
+> **Projet de TP — ne pas utiliser pour gérer de l'argent réel.** La configuration actuelle utilise gRPC sans TLS (`usePlaintext()`), une base H2 locale et une authentification de démonstration. Elle n'est pas adaptée à un déploiement bancaire réel.
+
+## 1. Architecture
+
+Le dépôt est organisé en trois modules Maven :
+
+```text
+banque-grpc/
+├── bank-proto/       # Contrat Protocol Buffers partagé
+│   └── src/main/proto/bank.proto
+├── bank-server/      # Serveur gRPC, règles métier, authentification et H2
+├── bank-client/      # Client JavaFX, contrôleurs, FXML et CSS
+├── data/             # Données H2 locales (non versionnées)
+├── pom.xml           # Projet Maven parent / agrégateur
+└── README.md
+```
+
+Flux général :
+
+```text
+Client JavaFX  ── gRPC / HTTP/2 ──>  Serveur Java
+     │                                  │
+     └── FXML + CSS                     ├── Authentification / règles métier
+                                        └── JDBC ──> Base H2
+```
+
+### Modules
+
+- **`bank-proto`** : contient `bank.proto`. Maven génère les classes Java Protobuf et les stubs gRPC à partir de ce contrat.
+- **`bank-server`** : démarre le serveur sur le port TCP `50051`, applique l'intercepteur d'authentification et traite les demandes bancaires.
+- **`bank-client`** : application JavaFX. `BankGrpcClient` centralise les appels réseau ; les contrôleurs exécutent les appels bloquants dans des tâches en arrière-plan pour éviter de figer l'interface.
+
+## 2. Fonctionnalités présentes dans le contrat gRPC
+
+Le service `BankService` expose actuellement :
+
+| RPC | Rôle | Type gRPC |
+|---|---|---|
+| `Login` | Authentifier l'utilisateur et obtenir un jeton | Unary |
+| `ListAccounts` | Lister les comptes de l'utilisateur connecté | Unary |
+| `GetBalance` | Consulter le solde d'un compte | Unary |
+| `Deposit` | Effectuer un dépôt | Unary |
+| `Withdraw` | Effectuer un retrait | Unary |
+| `Transfer` | Transférer entre deux comptes | Unary |
+| `GetHistory` | Recevoir l'historique transaction par transaction | Server streaming |
+
+**Montants :** le contrat transporte les montants en centimes dans des champs `int64`. Exemple : `10000` représente `100,00 FCFA`. Le client utilise `Money` pour convertir les saisies et les affichages sans passer par `double`.
+
+**Streaming :** `GetHistory` est un RPC de type *server streaming*. Le client envoie une seule demande et le serveur peut retourner plusieurs messages `Transaction` successifs.
+
+## 3. Prérequis
+
+- JDK 21 (avec `java` et `javac` disponibles dans le terminal).
+- Apache Maven 3.8 ou supérieur recommandé.
+- Connexion Internet au premier build pour télécharger les dépendances Maven.
+- Un environnement graphique pour exécuter JavaFX.
+- Pour un test sur deux machines : les deux ordinateurs doivent pouvoir communiquer sur le réseau et le port TCP `50051` doit être autorisé sur la machine serveur.
+
+Vérifier les versions :
+
+```bash
+java -version
+javac -version
+mvn -version
+```
+
+JavaFX est fourni ici par les dépendances Maven OpenJFX ; il n'est pas nécessaire de l'installer séparément dans le JDK.
+
+## 4. Construction du projet
+
+Depuis le dossier racine `banque-grpc/` :
+
+```bash
+# Compile les modules dans l'ordre des dépendances et génère les classes depuis bank.proto
+mvn clean install
+```
+
+Le module `bank-proto` utilise le plugin Maven Protobuf pour générer les sources Java dans `bank-proto/target/generated-sources/`. Ne modifiez pas manuellement ces fichiers générés : modifiez `bank.proto`, puis relancez Maven.
+
+## 5. Préparer les données de démonstration
+
+Le serveur utilise une base H2 fichier, configurée par défaut avec l'URL `jdbc:h2:file:./data/daobank`. Le chemin est relatif au répertoire courant depuis lequel le serveur est lancé.
+
+Le projet contient `SeedDemoData`, qui crée les utilisateurs et comptes de démonstration s'ils n'existent pas déjà. **Arrêtez le serveur avant de lancer cette initialisation**, car la base H2 fichier est prévue ici pour être ouverte par un seul processus à la fois.
+
+Depuis IntelliJ IDEA :
+
+1. Ouvrir la classe `com.banque.db.SeedDemoData` dans le module `bank-server`.
+2. Créer une configuration d'exécution avec un argument de programme : le mot de passe de démonstration choisi.
+3. Exécuter cette classe une seule fois pour initialiser les données.
+4. Conserver le mot de passe choisi : le code ne définit pas de mot de passe universel.
+
+Comptes créés par le seed :
+
+| Utilisateur | Comptes de démonstration |
+|---|---|
+| `demo` | `ACC0001`, `ACC0003` |
+| `demo2` | `ACC0002` |
+
+Les soldes initiaux sont définis dans `SeedDemoData.java`. Si la base existe déjà, le seed conserve les utilisateurs et comptes déjà présents.
+
+## 6. Démarrer le serveur
+
+Sur l'ordinateur qui héberge le serveur :
+
+1. Ouvrir le projet Maven dans IntelliJ IDEA.
+2. Vérifier que le JDK du projet est Java 21.
+3. Exécuter `com.banque.BankServer` dans le module `bank-server`.
+4. Vérifier le message `Serveur gRPC démarré sur le port 50051`.
+
+Le serveur doit rester lancé pendant l'utilisation du client.
+
+Pour vérifier l'écoute du port sous Linux :
+
+```bash
+sudo ss -lntp | grep ':50051'
+```
+
+Sous Windows PowerShell :
+
+```powershell
+Get-NetTCPConnection -LocalPort 50051 -State Listen
+```
+
+## 7. Démarrer le client JavaFX
+
+Après le `mvn clean install` initial, depuis la racine du projet :
+
+```bash
+mvn -pl bank-client javafx:run
+```
+
+Le client utilise par défaut `localhost:50051`. Le serveur doit donc être sur la même machine pour cette configuration par défaut.
+
+### Client et serveur sur deux machines
+
+Sur la machine serveur, relever son adresse IPv4 sur le réseau local.
+
+Linux :
+
+```bash
+hostname -I
+```
+
+Windows PowerShell :
+
+```powershell
+ipconfig
+```
+
+Le serveur actuel est créé avec `ServerBuilder.forPort(50051)`, sans adresse d'écoute explicitement limitée à `127.0.0.1`. Autoriser le port entrant TCP `50051` dans le pare-feu de la machine serveur, uniquement sur le réseau de laboratoire de confiance.
+
+Sur la machine cliente, définir l'adresse IP du serveur avant de lancer JavaFX.
+
+Linux :
+
+```bash
+# Remplacer par l'adresse IPv4 réelle de l'ordinateur serveur
+export BANK_HOST=192.168.1.20
+export BANK_PORT=50051
+mvn -pl bank-client javafx:run
+```
+
+Windows PowerShell :
+
+```powershell
+# Remplacer par l'adresse IPv4 réelle de l'ordinateur serveur
+$env:BANK_HOST = "192.168.1.20"
+$env:BANK_PORT = "50051"
+mvn -pl bank-client javafx:run
+```
+
+`BANK_HOST` et `BANK_PORT` sont lus par `GrpcConfig`. Ne conservez pas l'adresse d'exemple : utilisez l'adresse réelle de la machine serveur. Si les deux ordinateurs ne sont pas sur le même réseau local, il faut une solution réseau adaptée ; n'exposez pas directement le port gRPC sur Internet.
+
+## 8. Dépannage rapide
+
+| Symptôme | Vérifications |
+|---|---|
+| `UNAVAILABLE: Connection refused` | Le serveur est-il démarré ? Écoute-t-il sur `50051` ? L'adresse `BANK_HOST` est-elle correcte ? |
+| Délai dépassé | Vérifier le réseau, le pare-feu et l'adresse IP serveur. |
+| `UNAUTHENTICATED` | Vérifier l'identifiant, le mot de passe et la validité du jeton de session. |
+| Classes gRPC introuvables | Depuis la racine, relancer `mvn clean install` et vérifier que `bank-proto` compile. |
+| JavaFX ne démarre pas | Vérifier Java 21, l'environnement graphique et les dépendances Maven. |
+| Erreur H2 / fichier verrouillé | Arrêter toute autre instance utilisant le même fichier `data/daobank`. |
+
+## 9. Mesure de performance — protocole expérimental
+
+Le sujet demande de mesurer 1 000 appels et de comparer une exécution sur une seule machine avec une exécution sur deux machines.
+
+Pour obtenir une mesure exploitable :
+
+1. Utiliser le même JDK, la même version du projet, le même contrat `.proto` et les mêmes données de test.
+2. Faire une phase de chauffe avant les mesures (les premiers appels incluent notamment l'initialisation de la connexion).
+3. Mesurer avec `System.nanoTime()` autour de chaque appel, puis calculer moyenne, médiane, minimum, maximum et p95.
+4. Mesurer séparément les appels de lecture et les opérations qui modifient les données.
+5. Réinitialiser les données entre les campagnes de dépôt/retrait/virement afin que les soldes et l'état de la base soient comparables.
+6. Noter les conditions réseau pour le test sur deux machines.
+
+Formule de la moyenne :
+
+```text
+temps_moyen = somme des durées des 1 000 appels / 1 000
+```
+
+Ne pas mesurer le rendu JavaFX dans le temps RPC : le benchmark doit appeler le client gRPC directement, sans interaction graphique. Le protocole de mesure doit aussi préciser si le temps de connexion initiale est inclus ou exclu.
+
+## 10. Limites et sécurité connues
+
+- Le client utilise actuellement `usePlaintext()` : les échanges ne sont pas chiffrés par TLS. Réserver ce mode à un réseau de TP isolé.
+- Le mot de passe de démonstration ne doit jamais être partagé ni réutilisé sur un vrai service.
+- Le fichier H2 local contient des données utilisateurs et des empreintes de mots de passe : ne pas le publier ni le committer.
+- Le jeton d'authentification est conservé en mémoire côté client et transmis dans les métadonnées gRPC.
+- Cette application est un prototype pédagogique ; elle ne constitue pas une architecture bancaire de production.
+
+## 11. Répartition du travail
+
+- **Contrat partagé :** `bank-proto/src/main/proto/bank.proto` et génération Protobuf/gRPC.
+- **Serveur :** module `bank-server` (services, règles métier, base de données, authentification et streaming).
+- **Client :** module `bank-client` (JavaFX, affichage, appels gRPC, réception du flux d'historique).
+
+Toute modification du contrat `.proto` doit être coordonnée entre les deux développeurs, puis les deux côtés doivent reconstruire le projet.

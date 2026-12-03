@@ -49,6 +49,9 @@ message Transaction {
   int64 amount = 2;
   string date = 3;
   int64 balance_after = 4;
+  // Renseignés uniquement pour les mouvements issus d'un virement.
+  string transfer_id = 5;
+  string counterparty_account_id = 6;
 }
 
 message LoginRequest {

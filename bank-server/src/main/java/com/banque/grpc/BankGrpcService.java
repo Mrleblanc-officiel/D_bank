@@ -95,6 +95,9 @@ public class BankGrpcService extends BankServiceGrpc.BankServiceImplBase {
                         .setAmount(record.amount())
                         .setDate(record.date().toString())
                         .setBalanceAfter(record.balanceAfter())
+                        .setTransferId(record.transferId() == null ? "" : record.transferId())
+                        .setCounterpartyAccountId(record.counterpartyAccountId() == null
+                                ? "" : record.counterpartyAccountId())
                         .build());
             }
             observer.onCompleted();

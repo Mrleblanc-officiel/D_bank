@@ -1,22 +1,27 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<!-- VUE de l'écran de login. Structure : HBox (2 colonnes côte à côte) = formulaire | panneau vert.
-     Maquette d'inspiration : Fillianta. -->
 <?import javafx.geometry.Insets?>
 <?import javafx.scene.control.*?>
 <?import javafx.scene.layout.*?>
 
-<!-- fx:controller : la classe Java liée à cet écran. stylesheets="@login.css" : le style (même dossier). -->
+<!-- Écran d'authentification : formulaire à gauche, identité DAOBANK à droite. -->
 <HBox xmlns="http://javafx.com/javafx" xmlns:fx="http://javafx.com/fxml"
       fx:controller="com.banque.client.LoginController"
       stylesheets="@login.css" styleClass="login-root">
 
-    <!-- COLONNE GAUCHE : le formulaire -->
-    <VBox styleClass="left" prefWidth="440" minWidth="380" alignment="CENTER_LEFT" spacing="6">
-        <padding><Insets top="40" right="52" bottom="40" left="52"/></padding>
+    <VBox styleClass="login-panel" prefWidth="440" minWidth="350" alignment="CENTER_LEFT" spacing="7">
+        <padding><Insets top="42" right="54" bottom="42" left="54"/></padding>
 
-        <Label text="D" styleClass="logo"/>
-        <Label text="Bienvenue sur DAOBANK" styleClass="title"/>
-        <Label text="Connectez-vous pour gérer vos comptes" styleClass="subtitle"/>
+        <HBox alignment="CENTER_LEFT" spacing="11" styleClass="brand-row">
+            <Label text="D" styleClass="logo"/>
+            <VBox spacing="0">
+                <Label text="DAOBANK" styleClass="brand-name"/>
+                <Label text="ESPACE CLIENT" styleClass="brand-caption"/>
+            </VBox>
+        </HBox>
+
+        <Region minHeight="24"/>
+        <Label text="Accédez à votre espace" styleClass="form-title" wrapText="true"/>
+        <Label text="Connectez-vous pour retrouver vos comptes et vos opérations." styleClass="subtitle" wrapText="true"/>
 
         <Label text="Identifiant" styleClass="field-label"/>
         <TextField fx:id="usernameField" promptText="Votre identifiant"/>
@@ -24,19 +29,26 @@
         <Label text="Mot de passe" styleClass="field-label"/>
         <PasswordField fx:id="passwordField" promptText="Votre mot de passe"/>
 
-        <!-- Caché au départ : visible=false (invisible) + managed=false (ne prend pas de place) -->
         <Label fx:id="errorLabel" styleClass="error" visible="false" managed="false" wrapText="true"/>
-
         <Button fx:id="loginButton" text="Se connecter" styleClass="primary"
                 maxWidth="Infinity" defaultButton="true" onAction="#handleLogin"/>
+
+        <Region VBox.vgrow="ALWAYS"/>
+        <Label text="Connexion sécurisée • DAOBANK" styleClass="footer-note"/>
     </VBox>
 
-    <!-- COLONNE DROITE : panneau décoratif vert. HBox.hgrow="ALWAYS" = prend toute la largeur restante. -->
-    <StackPane styleClass="right" HBox.hgrow="ALWAYS">
-        <VBox alignment="CENTER_LEFT" spacing="10" maxWidth="380">
-            <Label text="La banque coopérative," styleClass="slogan"/>
-            <Label text="simple et sûre." styleClass="slogan-accent"/>
-            <Label text="Consultez, déposez, retirez et virez en toute confiance." styleClass="slogan-sub" wrapText="true"/>
+    <StackPane styleClass="welcome-panel" HBox.hgrow="ALWAYS">
+        <VBox alignment="CENTER_LEFT" spacing="13" maxWidth="470" styleClass="welcome-content">
+            <Label text="VOTRE ESPACE BANCAIRE" styleClass="eyebrow"/>
+            <Label text="Bienvenue sur" styleClass="welcome-title"/>
+            <Label text="DAOBANK" styleClass="welcome-brand"/>
+            <Region minHeight="5"/>
+            <Label text="Gérez vos comptes en toute simplicité.\nVos opérations, votre historique et vos soldes\nréunis dans un espace unique."
+                   styleClass="welcome-description" wrapText="true"/>
+            <HBox spacing="9" alignment="CENTER_LEFT" styleClass="trust-row">
+                <Label text="●" styleClass="trust-dot"/>
+                <Label text="Une expérience claire, pensée pour vous" styleClass="trust-caption"/>
+            </HBox>
         </VBox>
     </StackPane>
 </HBox>

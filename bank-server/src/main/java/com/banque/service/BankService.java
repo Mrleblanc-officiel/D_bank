@@ -13,6 +13,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.NoSuchElementException;
+import java.util.UUID;
 
 /**
  * Logique bancaire, maintenant adossée à la base H2.
@@ -90,8 +91,11 @@ public class BankService {
             long newTo = add(to[1], amount);
             setBalance(c, fromId, newFrom);
             setBalance(c, toId, newTo);
-            record(c, fromId, "RETRAIT", amount, newFrom);
-            record(c, toId, "DEPOT", amount, newTo);
+            // Une seule opération métier produit deux écritures comptables liées.
+            // Le même identifiant permet de reconnaître le virement dans les deux historiques.
+            String transferId = UUID.randomUUID().toString();
+            record(c, fromId, "VIREMENT_SORTANT", amount, newFrom, transferId, toId);
+            record(c, toId, "VIREMENT_ENTRANT", amount, newTo, transferId, fromId);
             return null;
         });
     }
@@ -100,13 +104,15 @@ public class BankService {
         return inTransaction(c -> {
             ownedBalance(c, userId, accountId, false); // vérifie la propriété (sinon NoSuchElementException)
             List<TransactionRecord> list = new ArrayList<>();
-            String sql = "SELECT type, amount, created_at, balance_after FROM transactions WHERE account_id = ? ORDER BY id";
+            String sql = "SELECT type, amount, created_at, balance_after, transfer_id, counterparty_account_id " +
+                    "FROM transactions WHERE account_id = ? ORDER BY id";
             try (PreparedStatement ps = c.prepareStatement(sql)) {
                 ps.setString(1, accountId);
                 try (ResultSet rs = ps.executeQuery()) {
                     while (rs.next()) {
                         list.add(new TransactionRecord(rs.getString(1), rs.getLong(2),
-                                rs.getTimestamp(3).toLocalDateTime(), rs.getLong(4)));
+                                rs.getTimestamp(3).toLocalDateTime(), rs.getLong(4),
+                                rs.getString(5), rs.getString(6)));
                     }
                 }
             }
@@ -152,12 +158,22 @@ public class BankService {
     }
 
     private void record(Connection c, String accountId, String type, long amount, long balanceAfter) throws SQLException {
-        String sql = "INSERT INTO transactions (account_id, type, amount, balance_after) VALUES (?, ?, ?, ?)";
+        record(c, accountId, type, amount, balanceAfter, null, null);
+    }
+
+    /** Enregistre une écriture et, si elle appartient à un virement, son lien vers le compte opposé. */
+    private void record(Connection c, String accountId, String type, long amount, long balanceAfter,
+                        String transferId, String counterpartyAccountId) throws SQLException {
+        String sql = "INSERT INTO transactions " +
+                "(account_id, type, amount, balance_after, transfer_id, counterparty_account_id) " +
+                "VALUES (?, ?, ?, ?, ?, ?)";
         try (PreparedStatement ps = c.prepareStatement(sql)) {
             ps.setString(1, accountId);
             ps.setString(2, type);
             ps.setLong(3, amount);
             ps.setLong(4, balanceAfter);
+            ps.setString(5, transferId);
+            ps.setString(6, counterpartyAccountId);
             ps.executeUpdate();
         }
     }

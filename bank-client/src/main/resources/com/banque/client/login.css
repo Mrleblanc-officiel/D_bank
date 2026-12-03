@@ -1,32 +1,101 @@
-/* STYLE de l'écran de login. Le CSS JavaFX ressemble au CSS web mais les propriétés commencent par -fx- */
+/* DAOBANK — authentification. Palette cohérente avec le tableau de bord. */
+.login-root {
+    -fx-background-color: #f4f7f5;
+    -fx-padding: 12;
+}
 
-.login-root   { -fx-background-color: white; -fx-padding: 16; }
+.login-panel {
+    -fx-background-color: #ffffff;
+    -fx-background-radius: 18 0 0 18;
+}
 
-/* --- Colonne gauche --- */
-.left         { -fx-background-color: white; }
-.logo         { -fx-background-color: linear-gradient(to bottom right, #0b3d2e, #1f7a5a);
-                -fx-background-radius: 14; -fx-text-fill: white; -fx-font-size: 30px;
-                -fx-font-weight: bold; -fx-alignment: center; -fx-min-width: 56; -fx-min-height: 56; }
-.title        { -fx-font-size: 26px; -fx-font-weight: bold; -fx-text-fill: #14201b; -fx-padding: 22 0 0 0; }
-.subtitle     { -fx-font-size: 14px; -fx-text-fill: #6b7a73; -fx-padding: 0 0 18 0; }
-.field-label  { -fx-font-size: 13px; -fx-font-weight: bold; -fx-text-fill: #14201b; -fx-padding: 12 0 0 0; }
+.brand-row { -fx-padding: 0 0 4 0; }
+.logo {
+    -fx-background-color: linear-gradient(to bottom right, #0b3d2e, #218363);
+    -fx-background-radius: 13;
+    -fx-text-fill: white;
+    -fx-font-size: 27px;
+    -fx-font-weight: bold;
+    -fx-alignment: center;
+    -fx-min-width: 50;
+    -fx-min-height: 50;
+}
+.brand-name { -fx-font-size: 17px; -fx-font-weight: bold; -fx-text-fill: #12392d; }
+.brand-caption { -fx-font-size: 9px; -fx-font-weight: bold; -fx-text-fill: #82928a; }
+
+.form-title {
+    -fx-font-size: 25px;
+    -fx-font-weight: bold;
+    -fx-text-fill: #172b23;
+    -fx-padding: 0 0 2 0;
+}
+.subtitle { -fx-font-size: 13px; -fx-text-fill: #78877f; -fx-padding: 0 0 17 0; }
+.field-label { -fx-font-size: 12px; -fx-font-weight: bold; -fx-text-fill: #30443a; -fx-padding: 11 0 1 1; }
 
 .text-field, .password-field {
-    -fx-background-color: white; -fx-background-radius: 8;
-    -fx-border-color: #d5dbd8; -fx-border-radius: 8; -fx-padding: 11 12; -fx-font-size: 14px;
+    -fx-background-color: #fbfcfb;
+    -fx-background-radius: 9;
+    -fx-border-color: #dce5df;
+    -fx-border-radius: 9;
+    -fx-padding: 12 13;
+    -fx-font-size: 13px;
+    -fx-prompt-text-fill: #a2aea7;
 }
-.text-field:focused, .password-field:focused { -fx-border-color: #1f7a5a; -fx-border-width: 1.5; }
+.text-field:focused, .password-field:focused {
+    -fx-background-color: white;
+    -fx-border-color: #238363;
+    -fx-border-width: 1.5;
+}
 
-.error        { -fx-text-fill: #b42318; -fx-font-size: 13px; -fx-padding: 8 0 0 0; }
+.primary {
+    -fx-background-color: linear-gradient(to right, #0b3d2e, #1d7657);
+    -fx-text-fill: white;
+    -fx-font-size: 14px;
+    -fx-font-weight: bold;
+    -fx-background-radius: 9;
+    -fx-padding: 13 18;
+    -fx-cursor: hand;
+    -fx-effect: dropshadow(gaussian, rgba(11,61,46,0.16), 12, 0.12, 0, 4);
+}
+.primary:hover { -fx-background-color: linear-gradient(to right, #104b38, #238866); }
+.primary:pressed { -fx-translate-y: 1px; -fx-effect: none; }
+.primary:disabled { -fx-opacity: 0.62; }
 
-.primary      { -fx-background-color: linear-gradient(to right, #0b3d2e, #1f7a5a); -fx-text-fill: white;
-                -fx-font-size: 15px; -fx-background-radius: 8; -fx-padding: 13; -fx-cursor: hand; }
-.primary:hover   { -fx-opacity: 0.9; }
-.primary:pressed { -fx-opacity: 0.8; }
+.error {
+    -fx-text-fill: #a52b25;
+    -fx-font-size: 12px;
+    -fx-background-color: #fff0ee;
+    -fx-background-radius: 8;
+    -fx-padding: 9 11;
+}
+.footer-note { -fx-font-size: 10px; -fx-text-fill: #9aa69f; }
 
-/* --- Colonne droite (dégradé vert façon maquette) --- */
-.right        { -fx-background-color: linear-gradient(to bottom right, #05241b, #14684c);
-                -fx-background-radius: 20; }
-.slogan       { -fx-font-size: 34px; -fx-font-style: italic; -fx-font-family: "Serif"; -fx-text-fill: #d8efe5; }
-.slogan-accent{ -fx-font-size: 44px; -fx-font-family: "Serif"; -fx-font-weight: bold; -fx-text-fill: white; }
-.slogan-sub   { -fx-font-size: 15px; -fx-text-fill: #a9cfbf; -fx-padding: 14 0 0 0; }
+.welcome-panel {
+    -fx-background-color: linear-gradient(to bottom right, #06291f, #0d523c 58%, #167354);
+    -fx-background-radius: 0 18 18 0;
+    -fx-padding: 50;
+}
+.welcome-content { -fx-padding: 12; }
+.eyebrow {
+    -fx-text-fill: #a9d5c2;
+    -fx-font-size: 10px;
+    -fx-font-weight: bold;
+    -fx-letter-spacing: 2.2px;
+    -fx-padding: 0 0 10 2;
+}
+.welcome-title { -fx-text-fill: #e0f0e8; -fx-font-size: 30px; -fx-font-family: "Serif"; }
+.welcome-brand {
+    -fx-text-fill: white;
+    -fx-font-size: 52px;
+    -fx-font-weight: bold;
+    -fx-letter-spacing: 2px;
+    -fx-effect: dropshadow(gaussian, rgba(0,0,0,0.18), 15, 0.15, 0, 4);
+}
+.welcome-description {
+    -fx-text-fill: #c0ddd0;
+    -fx-font-size: 14px;
+    -fx-line-spacing: 5px;
+}
+.trust-row { -fx-padding: 26 0 0 1; }
+.trust-dot { -fx-text-fill: #8fe0b8; -fx-font-size: 11px; }
+.trust-caption { -fx-text-fill: #a9cfbd; -fx-font-size: 11px; }

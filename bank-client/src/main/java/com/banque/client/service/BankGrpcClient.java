@@ -3,9 +3,11 @@ package com.banque.client.service;
 import com.banque.client.model.AccountView;
 import com.banque.client.model.TransactionView;
 import com.banque.grpc.AccountRequest;
+import com.banque.grpc.AmountRequest;
 import com.banque.grpc.BankServiceGrpc;
 import com.banque.grpc.ListAccountsRequest;
 import com.banque.grpc.Transaction;
+import com.banque.grpc.TransferRequest;
 import com.banque.grpc.LoginReply;
 import com.banque.grpc.LoginRequest;
 import io.grpc.ManagedChannel;
@@ -82,6 +84,31 @@ public class BankGrpcClient implements AutoCloseable {
                 .toList();
     }
 
+    /** Dépose `cents` centimes sur le compte. Renvoie le NOUVEAU solde (celui du serveur). Bloquant. */
+    public long deposit(String accountId, long cents) {
+        return stub().withDeadlineAfter(10, TimeUnit.SECONDS)
+                .deposit(AmountRequest.newBuilder().setAccountId(accountId).setAmount(cents).build())
+                .getBalance();
+    }
+
+    /** Retire `cents` centimes du compte. Renvoie le nouveau solde. Refus (FAILED_PRECONDITION) si solde insuffisant. */
+    public long withdraw(String accountId, long cents) {
+        return stub().withDeadlineAfter(10, TimeUnit.SECONDS)
+                .withdraw(AmountRequest.newBuilder().setAccountId(accountId).setAmount(cents).build())
+                .getBalance();
+    }
+
+    /**
+     * Virement de fromAccount (doit vous appartenir) vers toAccount (n'importe quel compte existant).
+     * Le serveur fait les deux écritures dans UNE transaction SQL : tout ou rien. En cas de refus,
+     * une StatusRuntimeException est levée (solde insuffisant, compte introuvable...).
+     */
+    public void transfer(String fromAccount, String toAccount, long cents) {
+        stub().withDeadlineAfter(10, TimeUnit.SECONDS)
+                .transfer(TransferRequest.newBuilder()
+                        .setFromAccount(fromAccount).setToAccount(toAccount).setAmount(cents).build());
+    }
+
     /**
      * Lit l'historique en FLUX : le serveur envoie les transactions une par une, et on les remet
      * à onTransaction au fur et à mesure. Retourner false depuis onTransaction arrête la lecture.
@@ -94,7 +121,8 @@ public class BankGrpcClient implements AutoCloseable {
             Transaction t = flux.next();
             // On convertit ici : les écrans ne manipulent jamais les classes gRPC
             boolean continuer = onTransaction.test(new TransactionView(
-                    LocalDateTime.parse(t.getDate()), t.getType(), t.getAmount(), t.getBalanceAfter()));
+                    LocalDateTime.parse(t.getDate()), t.getType(), t.getAmount(), t.getBalanceAfter(),
+                    t.getTransferId(), t.getCounterpartyAccountId()));
             if (!continuer) return;
         }
     }

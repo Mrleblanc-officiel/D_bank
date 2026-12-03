@@ -49,6 +49,11 @@ public final class Database {
                     balance_after BIGINT NOT NULL,
                     created_at    TIMESTAMP DEFAULT CURRENT_TIMESTAMP
                 )""");
+            // Migration additive : les anciennes écritures restent intactes (colonnes NULL).
+            // Les nouveaux virements relient les deux mouvements via transfer_id.
+            st.execute("ALTER TABLE transactions ADD COLUMN IF NOT EXISTS transfer_id VARCHAR(36)");
+            st.execute("ALTER TABLE transactions ADD COLUMN IF NOT EXISTS counterparty_account_id VARCHAR(20)");
+            st.execute("CREATE INDEX IF NOT EXISTS idx_transactions_transfer_id ON transactions(transfer_id)");
         }
     }
 }
