@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- MODULE benchmark-core : moteur de benchmark gRPC réutilisable et testable.
+     AUCUNE dépendance à JavaFX ni à bank-client ni à H2 : il dépend uniquement de bank-proto et gRPC. -->
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <parent>
+        <groupId>org.example</groupId>
+        <artifactId>banque</artifactId>
+        <version>1.0-SNAPSHOT</version>
+    </parent>
+    <artifactId>benchmark-core</artifactId>
+
+    <dependencies>
+        <!-- Contrat Protocol Buffers / stubs gRPC partagés (sans duplication du .proto) -->
+        <dependency>
+            <groupId>org.example</groupId>
+            <artifactId>bank-proto</artifactId>
+            <version>${project.version}</version>
+        </dependency>
+        <!-- Transport réseau HTTP/2 pour le client (et serveur éphémère des tests d'intégration) -->
+        <dependency>
+            <groupId>io.grpc</groupId>
+            <artifactId>grpc-netty-shaded</artifactId>
+            <version>${grpc.version}</version>
+        </dependency>
+        <!-- Tests unitaires et d'intégration JUnit 5 -->
+        <dependency>
+            <groupId>org.junit.jupiter</groupId>
+            <artifactId>junit-jupiter</artifactId>
+            <version>${junit.version}</version>
+            <scope>test</scope>
+        </dependency>
+    </dependencies>
+</project>

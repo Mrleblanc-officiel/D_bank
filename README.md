@@ -6,14 +6,15 @@ DAOBANK est un projet pédagogique de modernisation d'une application bancaire. 
 
 ## 1. Architecture
 
-Le dépôt est organisé en trois modules Maven :
+Le dépôt est organisé en quatre modules Maven :
 
 ```text
 banque-grpc/
 ├── bank-proto/       # Contrat Protocol Buffers partagé
 │   └── src/main/proto/bank.proto
+├── benchmark-core/   # Moteur de benchmark gRPC réutilisable (sans JavaFX ni H2)
 ├── bank-server/      # Serveur gRPC, règles métier, authentification et H2
-├── bank-client/      # Client JavaFX, contrôleurs, FXML et CSS
+├── bank-client/      # Client bancaire JavaFX, contrôleurs, FXML et CSS
 ├── data/             # Données H2 locales (non versionnées)
 ├── pom.xml           # Projet Maven parent / agrégateur
 └── README.md

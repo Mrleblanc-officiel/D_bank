@@ -18,12 +18,17 @@
 
 ---
 
-## 2. Architecture du package `com.banque.benchmark`
+## 2. Architecture du module `benchmark-core` (Phase 2)
 
-- `GrpcBenchmark` : orchestrateur CLI, gestion du canal gRPC, de l'authentification et du crochet d'arrêt JVM (*shutdown hook*).
-- `BenchmarkConfig` : validation des paramètres, analyse des options nommées/positionnelles et saisie masquée du mot de passe.
-- `BenchmarkStats` : calculs statistiques vérifiés par tests unitaires JUnit 5 (moyenne, médiane paire/impaire, `p95`, minimum, maximum, écart-type corrigé de Bessel, coefficient de variation `CV %`).
-- `CampaignWriter` : écriture progressive sur disque avec `flush()` à chaque série et suivi des compteurs `CompilationMXBean` (JIT) et `GarbageCollectorMXBean` (GC).
+Depuis la Phase 2, tout le moteur réside dans le module Maven indépendant **`benchmark-core`** (sans aucune dépendance à JavaFX, `bank-client` ni H2), organisé par responsabilités :
+
+- `com.banque.benchmark.core.config` (`BenchmarkConfig`, `RpcOperation`) : validation des paramètres, opérations RPC de lecture idempotentes (`GetBalance`, `ListAccounts`, `GetHistory`) et saisie masquée du mot de passe.
+- `com.banque.benchmark.core.client` (`BenchmarkConnection`) : canal HTTP/2 gRPC, authentification par jeton et sonde de pré-vérification `probe(...)`.
+- `com.banque.benchmark.core.runner` (`BenchmarkRunner`, `BenchmarkProgressListener`, `CancellationToken`) : exécution séquentielle chronométrée, écouteurs d'avancement sans couplage UI et annulation coopérative.
+- `com.banque.benchmark.core.stats` (`LatencyStats`) : moyenne, médiane paire/impaire, `p95`, `p99`, écart-type corrigé de Bessel, `CV %`, histogramme de distribution et dérive inter-séries.
+- `com.banque.benchmark.core.io` (`CampaignCsvWriter`, `CampaignCsvReader`) : écriture progressive série par série et relecture compatible avec les archives CSV antérieures.
+- `com.banque.benchmark.core.analysis` (`CampaignAnalyzer`) : comparaison scientifique entre campagnes avec détection automatique des écarts de conditions expérimentales.
+- `com.banque.benchmark.core.cli` (`BenchmarkCli`) : interface en ligne de commande officielle (la classe `com.banque.benchmark.GrpcBenchmark` dans `bank-server` est conservée comme façade de rétrocompatibilité).
 
 ---
 

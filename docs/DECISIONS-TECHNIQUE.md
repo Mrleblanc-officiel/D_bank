@@ -34,3 +34,22 @@ Ce document recense et justifie les décisions d'architecture et d'implémentati
 ## DT-06 — Instrumentation JIT/GC et interprétation honnête de la dérive inter-séries
 - **Décision :** ne pas augmenter arbitrairement l'échauffement au-delà de 3 000 appels par série ; enregistrer plutôt dans chaque série les deltas `CompilationMXBean` (temps de compilation JIT client) et `GarbageCollectorMXBean` (nombre et durée des GC), ainsi que l'attribut déclaratif `--server-state` (`froid` / `chaud`), sans modifier `bank.proto` en Phase 1.
 - **Justification :** les mesures démontrent que la baisse de latence entre la série 1 et la série 5 provient principalement de la compilation JIT progressive (côté client et côté serveur). Documenter et mesurer ce phénomène est scientifiquement plus rigoureux pour le rapport de TP que de chercher à le dissimuler.
+
+---
+
+## DT-07 — Extraction du module indépendant `benchmark-core` (Phase 2) sans JavaFX ni H2
+- **Contexte :** en Phase 1, les classes du benchmark résidaient encore dans `bank-server`. Pour construire **DAOBANK Benchmark Studio** (`benchmark-ui`) sans coupler l'interface de benchmark à `bank-client` ni embarquer le serveur H2, le moteur devait devenir un module autonome.
+- **Décision :** créer le module Maven `benchmark-core` dépendant exclusivement de `bank-proto` et `grpc-netty-shaded` (et `junit-jupiter` en portée `test`), structuré en 7 packages à responsabilité unique :
+  - `com.banque.benchmark.core.config` (`BenchmarkConfig`, `RpcOperation`) ;
+  - `com.banque.benchmark.core.client` (`BenchmarkConnection` + test préalable `probe(...)`) ;
+  - `com.banque.benchmark.core.runner` (`BenchmarkRunner`, `BenchmarkProgressListener`, `CancellationToken`) ;
+  - `com.banque.benchmark.core.stats` (`LatencyStats`, histogrammes, synthèse inter-séries `InterRunSummary`) ;
+  - `com.banque.benchmark.core.model` (`CampaignMetadata`, `SeriesResult`, `CampaignReport`, `CampaignStatus`, `JvmObservation`) ;
+  - `com.banque.benchmark.core.io` (`CampaignCsvWriter`, `CampaignCsvReader` compatible avec les CSV archivés d'avant Phase 1) ;
+  - `com.banque.benchmark.core.analysis` (`CampaignAnalyzer` avec garde-fous méthodologiques automatiques) ;
+  - `com.banque.benchmark.core.cli` (`BenchmarkCli`).
+- **Rétrocompatibilité :** `com.banque.benchmark.GrpcBenchmark` dans `bank-server` est conservé comme façade d'une ligne déléguant vers `BenchmarkCli.main(args)` afin de ne casser aucune commande ou configuration IntelliJ existante.
+
+## DT-08 — Qualification scientifique stricte : latence séquentielle vs charge concurrente et débit
+- **Décision :** inscrire explicitement `measurement_mode = SEQUENTIAL_LATENCY_SINGLE_CLIENT` dans chaque fichier CSV et métadonnées, restreindre les opérations répétées aux RPC de lecture idempotents (`GetBalance`, `ListAccounts`, `GetHistory`) pour ne pas polluer les soldes ni faire grossir artificiellement la table `transactions` en cours de mesure, et faire vérifier par `CampaignAnalyzer.compare(...)` l'homogénéité expérimentale (RPC, échauffement, volume, état serveur, OS/JDK) avant toute conclusion comparative.
+- **Justification :** évite de confondre la cadence séquentielle d'un client unique (`1000 / durée_série`) avec le débit maximal concurrent du serveur, ou d'attribuer au Wi-Fi un écart causé par un changement d'échauffement ou d'état JIT.

@@ -12,9 +12,10 @@
 
     <!-- Ordre = ordre logique ; Maven recalcule seul l'ordre de build d'après les dépendances -->
     <modules>
-        <module>bank-proto</module>  <!-- contrat gRPC partagé -->
-        <module>bank-server</module> <!-- serveur (backend) -->
-        <module>bank-client</module> <!-- client JavaFX (ton travail) -->
+        <module>bank-proto</module>     <!-- contrat gRPC partagé -->
+        <module>benchmark-core</module> <!-- moteur de benchmark gRPC indépendant (sans JavaFX ni H2) -->
+        <module>bank-server</module>    <!-- serveur (backend) -->
+        <module>bank-client</module>    <!-- client JavaFX (application bancaire) -->
     </modules>
 
     <!-- Valeurs héritées par tous les modules : une seule version à changer pour tous -->
