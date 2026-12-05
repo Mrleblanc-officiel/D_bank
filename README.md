@@ -83,7 +83,7 @@ Le module `bank-proto` utilise le plugin Maven Protobuf pour générer les sourc
 
 ## 5. Préparer les données de démonstration
 
-Le serveur utilise une base H2 fichier, configurée par défaut avec l'URL `jdbc:h2:file:./data/daobank`. Le chemin est relatif au répertoire courant depuis lequel le serveur est lancé.
+Le serveur utilise une base H2 fichier, configurée par défaut avec l'URL `jdbc:h2:file:./data/daobank;DB_CLOSE_DELAY=-1`. L'option `DB_CLOSE_DELAY=-1` maintient la base ouverte tant que la JVM du serveur fonctionne (sans elle, H2 refermerait et rouvrirait le fichier sur disque à chaque connexion JDBC, dégradant chaque appel d'environ 225 ms). Le chemin est relatif au répertoire courant depuis lequel le serveur est lancé.
 
 Le projet contient `SeedDemoData`, qui crée les utilisateurs et comptes de démonstration s'ils n'existent pas déjà. **Arrêtez le serveur avant de lancer cette initialisation**, car la base H2 fichier est prévue ici pour être ouverte par un seul processus à la fois.
 
@@ -189,16 +189,15 @@ mvn -pl bank-client javafx:run
 
 ## 9. Mesure de performance — protocole expérimental
 
-Le sujet demande de mesurer 1 000 appels et de comparer une exécution sur une seule machine avec une exécution sur deux machines.
+Le sujet officiel du TP demande de mesurer le temps moyen de 1 000 appels sur la même machine puis sur deux machines (et d'appuyer la note de recommandation sur ces mesures).
 
-Pour obtenir une mesure exploitable :
+Le programme dédié `com.banque.benchmark.GrpcBenchmark` (documenté en détail dans `bank-server/src/main/java/com/banque/benchmark/BENCHMARK-README.md`) automatise ce protocole :
 
-1. Utiliser le même JDK, la même version du projet, le même contrat `.proto` et les mêmes données de test.
-2. Faire une phase de chauffe avant les mesures (les premiers appels incluent notamment l'initialisation de la connexion).
-3. Mesurer avec `System.nanoTime()` autour de chaque appel, puis calculer moyenne, médiane, minimum, maximum et p95.
-4. Mesurer séparément les appels de lecture et les opérations qui modifient les données.
-5. Réinitialiser les données entre les campagnes de dépôt/retrait/virement afin que les soldes et l'état de la base soient comparables.
-6. Noter les conditions réseau pour le test sur deux machines.
+1. Utiliser le même JDK 21, la même révision Git, le même contrat `.proto` et le même compte de test (`ACC0001`).
+2. Exclure du chronométrage l'ouverture du canal HTTP/2 et l'authentification `Login` (avec saisie masquée du mot de passe).
+3. Exécuter par défaut 3 000 appels d'échauffement avant chacune des 5 séries de 1 000 appels `GetBalance` séquentiels.
+4. Chronométrer chaque appel avec `System.nanoTime()`, calculer moyenne, médiane, minimum, maximum, p95, écart-type et coefficient de variation, et suivre l'activité JIT/GC de la JVM cliente.
+5. Écrire progressivement les résultats à chaque série terminée (`samples-*.csv`, `summary-*.csv` et `metadata-*.properties`) dans `benchmark-results/` afin de ne perdre aucune donnée en cas d'interruption et de tracer tous les paramètres expérimentaux (dont l'état `froid` ou `chaud` du serveur).
 
 Formule de la moyenne :
 

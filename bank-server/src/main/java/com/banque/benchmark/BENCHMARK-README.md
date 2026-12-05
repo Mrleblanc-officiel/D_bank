@@ -1,117 +1,135 @@
-# DAOBANK — Benchmark gRPC indépendant
+# DAOBANK — Benchmark gRPC indépendant (Phase 1 fiabilisée)
 
-## Ce que fait ce benchmark
+## 1. Ce que mesure ce benchmark
 
-- Mesure uniquement le RPC unary `GetBalance` sur le compte `ACC0001`.
-- Ouvre le canal gRPC et s'authentifie **avant** le chronométrage.
-- Effectue 100 appels d'échauffement avant chacune des 5 séries.
-- Mesure 5 séries indépendantes de 1 000 appels séquentiels, soit 5 000 appels mesurés par configuration.
-- Produit un CSV détaillé par appel et un CSV récapitulatif par série.
-- Ne déclenche aucune opération qui modifie les soldes ou l'historique.
+- Mesure le RPC *unary* (requête-réponse simple) `GetBalance` sur un compte de test (par défaut `ACC0001`).
+- Ouvre le canal HTTP/2 gRPC, exécute `Login` et vérifie l'accès au compte **avant** le début du chronométrage.
+- Demande le mot de passe en **saisie masquée** dans le terminal (et efface immédiatement le tampon mémoire `char[]` après `Login`).
+- Effectue par défaut **3 000 appels d'échauffement** (*warmup*) avant chacune des **5 séries** (*runs*).
+- Mesure par défaut **5 séries indépendantes de 1 000 appels séquentiels**, soit **5 000 appels mesurés** par campagne.
+- Applique un délai maximal (*deadline*, 5 s par défaut) à chaque appel gRPC afin d'éviter tout blocage infini.
+- Enregistre **progressivement** à la fin de chaque série :
+  1. `samples-<id>.csv` : latence individuelle de chaque appel en nanosecondes (`System.nanoTime()`) ;
+  2. `summary-<id>.csv` : statistiques descriptives par série + deltas de compilation JIT et de ramasse-miettes (*GC*) côté client ;
+  3. `metadata-<id>.properties` : métadonnées complètes d'environnement, paramètres expérimentaux, synthèse inter-séries et statut (`EN_COURS`, `TERMINEE`, `INTERROMPUE`, `ERREUR`).
+- Ne déclenche aucune opération qui modifie les soldes ou l'historique bancaire.
 
-Le chronométrage par appel couvre le temps côté client entre l'émission de l'appel gRPC et la réception de sa réponse : transport gRPC, réseau éventuel, traitement serveur et accès à H2. Ce n'est **pas** une mesure pure du réseau.
+> **Important :** le chronométrage couvre le temps complet côté client entre l'envoi de la requête gRPC et la réception de sa réponse (sérialisation Protobuf, pile réseau HTTP/2 Netty, réseau local ou Wi-Fi, intercepteur d'authentification serveur, requête SQL H2). Il s'agit d'une **latence séquentielle de bout en bout**, et non d'un test de charge concurrente ni d'une mesure isolée du réseau pur.
 
-## Fichiers concernés
+---
 
-- `bank-server/src/main/java/com/banque/benchmark/GrpcBenchmark.java` : nouveau programme indépendant.
-- `bank-server/src/main/java/com/banque/BankClientTest.java` : suppression de l'ancien chronométrage intégré ; les tests fonctionnels restent présents.
+## 2. Architecture du package `com.banque.benchmark`
 
-Aucune modification du `.proto`, du serveur ou du client JavaFX n'est nécessaire.
+- `GrpcBenchmark` : orchestrateur CLI, gestion du canal gRPC, de l'authentification et du crochet d'arrêt JVM (*shutdown hook*).
+- `BenchmarkConfig` : validation des paramètres, analyse des options nommées/positionnelles et saisie masquée du mot de passe.
+- `BenchmarkStats` : calculs statistiques vérifiés par tests unitaires JUnit 5 (moyenne, médiane paire/impaire, `p95`, minimum, maximum, écart-type corrigé de Bessel, coefficient de variation `CV %`).
+- `CampaignWriter` : écriture progressive sur disque avec `flush()` à chaque série et suivi des compteurs `CompilationMXBean` (JIT) et `GarbageCollectorMXBean` (GC).
 
-## Préparation commune
+---
 
-1. Récupérer la même version du dépôt sur les deux machines.
-2. Vérifier que le compte de test connecté possède bien le compte `ACC0001`.
-3. Dans IntelliJ, ouvrir le projet Maven racine `banque-grpc`.
-4. Compiler depuis la racine :
+## 3. Préparation commune
+
+1. Vérifier que les deux machines utilisent JDK 21 et la même révision du dépôt.
+2. Vérifier que la base H2 a été initialisée avec `SeedDemoData` (l'utilisateur `demo` possède `ACC0001` et `ACC0003` ; `demo2` possède `ACC0002`).
+3. Compiler et exécuter les tests unitaires depuis la racine `banque-grpc/` :
 
    ```bash
-   mvn -pl bank-server -am -DskipTests package
+   mvn test package
    ```
 
-5. Créer deux configurations d'exécution IntelliJ :
-   - **BankServer** : classe `com.banque.BankServer`, module classpath `bank-server`.
-   - **GrpcBenchmark** : classe `com.banque.benchmark.GrpcBenchmark`, module classpath `bank-server`.
+4. Démarrer `com.banque.BankServer` depuis la racine `banque-grpc/` (important : H2 utilise le chemin relatif `./data/daobank` avec `DB_CLOSE_DELAY=-1`).
 
-   Pour les deux configurations, définir le répertoire de travail sur la racine du projet `banque-grpc`. C'est important : H2 utilise un chemin relatif `./data/daobank`.
+---
 
-## Protocole de mesure
+## 4. Lancement et options CLI
 
-Faire les tests dans cet ordre et noter les conditions de chaque essai.
+### Syntaxe recommandée (saisie masquée du mot de passe)
 
-### A — Local sur Ubuntu
+```bash
+GrpcBenchmark <hote_serveur> <identifiant> <scenario> [options]
+```
 
-1. Démarrer `BankServer` sur Ubuntu.
-2. Démarrer `GrpcBenchmark` sur Ubuntu avec les arguments :
+Le programme invite alors l'opérateur à saisir le mot de passe sans l'afficher à l'écran (ni le laisser dans l'historique du shell ou dans `ps`).
 
+### Options disponibles
+
+| Option | Défaut | Description |
+|---|---|---|
+| `--host <hote>` | — | Adresse IP ou nom d'hôte du serveur gRPC |
+| `--port <port>` | `50051` | Port TCP du serveur gRPC |
+| `--user <id>` | — | Identifiant de connexion (ex. `demo`) |
+| `--scenario <nom>` | — | Étiquette identifiant la configuration testée |
+| `--warmup <n>` | `3000` | Appels d'échauffement avant chaque série |
+| `--calls <n>` | `1000` | Appels mesurés par série |
+| `--runs <n>` | `5` | Nombre de séries |
+| `--account <id>` | `ACC0001` | Compte cible de `GetBalance` |
+| `--deadline-sec <s>` | `5` | Délai maximal (*deadline*) par appel gRPC |
+| `--out <dossier>` | `benchmark-results` | Dossier de sortie des fichiers |
+| `--server-state <etat>` | `non-precise` | État connu du serveur (`froid`, `chaud`, `non-precise`) |
+| `-h`, `--help` | — | Affiche l'aide complète |
+
+> **Exécution depuis un IDE sans console interactive (ex. IntelliJ Run) :** définir la variable d'environnement `DAOBANK_BENCH_PASSWORD` dans la configuration d'exécution (ne jamais committer cette valeur), ou saisir le mot de passe dans la console standard lorsqu'il est demandé. L'ancienne syntaxe à 4 ou 5 arguments positionnels reste tolérée par rétrocompatibilité mais affiche un avertissement de sécurité.
+
+---
+
+## 5. Protocole expérimental de mesure (sujet du TP : 1 000 appels sur 1 machine puis 2 machines)
+
+### Scénario A — Même machine sous Ubuntu
+
+1. Démarrer fraîchement `BankServer` sur Ubuntu.
+2. Lancer une première campagne en déclarant le serveur `froid` :
    ```text
-   localhost identifiant mot_de_passe local-ubuntu
+   localhost demo local-ubuntu-froid --server-state froid
    ```
-
-### B — Local sur Windows
-
-1. Démarrer `BankServer` sur Windows.
-2. Démarrer `GrpcBenchmark` sur ce même Windows avec :
-
+3. Lancer une seconde campagne sans redémarrer le serveur en le déclarant `chaud` :
    ```text
-   localhost identifiant mot_de_passe local-windows
+   localhost demo local-ubuntu-chaud --server-state chaud
    ```
 
-### C — Deux machines via le même Wi-Fi
+### Scénario B — Même machine sous Windows
 
-1. Démarrer `BankServer` sur le PC Windows.
-2. Relever son IPv4 Wi-Fi avec `ipconfig`.
-3. Vérifier que le PC Ubuntu et le PC Windows sont connectés au même réseau Wi-Fi.
-4. Autoriser le trafic entrant TCP sur le port 50051 dans le pare-feu Windows (profil privé uniquement).
-5. Depuis Ubuntu, tester le port avant le benchmark :
+Même procédure sur Windows avec les scénarios `local-windows-froid` et `local-windows-chaud`.
 
+### Scénario C — Deux machines via Wi-Fi (client Ubuntu → serveur Windows)
+
+1. Démarrer `BankServer` sur le PC Windows et relever son adresse IPv4 Wi-Fi (`ipconfig`).
+2. Autoriser le port entrant TCP `50051` dans le pare-feu Windows (profil réseau privé uniquement).
+3. Vérifier la connectivité depuis Ubuntu :
    ```bash
    nc -vz ADRESSE_IPV4_WINDOWS 50051
    ```
-
-6. Démarrer `GrpcBenchmark` sur Ubuntu avec :
-
+4. Lancer le benchmark depuis Ubuntu :
    ```text
-   ADRESSE_IPV4_WINDOWS identifiant mot_de_passe wifi-ubuntu-vers-windows
+   ADRESSE_IPV4_WINDOWS demo wifi-ubuntu-vers-windows --server-state chaud
    ```
 
-Exemple : si l'adresse du serveur Windows est `192.168.1.20`, remplacer `ADRESSE_IPV4_WINDOWS` par `192.168.1.20`.
+---
 
-Dans IntelliJ, ces éléments sont les arguments du programme, pas des options VM. Ne mets pas les chevrons `< >` dans les valeurs.
+## 6. Fichiers produits et interprétation des indicateurs
 
-## Fichiers générés
+Pour chaque campagne `<id> = <scenario>-<yyyyMMdd-HHmmss>` dans `benchmark-results/` :
 
-Par défaut, les fichiers sont écrits dans `benchmark-results/` sous le répertoire de travail :
+- **`samples-<id>.csv`** : colonnes `campaign_id, scenario, server_host, server_port, account_id, warmup_calls, client_os, java_version, run, request_index, latency_ns`.
+- **`summary-<id>.csv`** : une ligne par série achevée avec `total_ms`, `mean_ms`, `median_ms`, `p95_ms`, `min_ms`, `max_ms`, `stddev_ms`, `cv_percent`, `serial_calls_per_second`, `client_gc_count_delta`, `client_gc_time_ms_delta`, `client_jit_time_ms_delta`.
+- **`metadata-<id>.properties`** : date/heure ISO-8601 avec fuseau, OS/architecture/cœurs CPU, version et JVM Java client, révision Git (`git rev-parse --short HEAD`), paramètres exacts, nombre de séries complétées, synthèse inter-séries et statut final.
 
-- `samples-<scenario>-<date>.csv` : une ligne par appel, avec sa latence en nanosecondes.
-- `summary-<scenario>-<date>.csv` : une ligne par série avec total, moyenne, médiane, p95, minimum, maximum et appels/s.
+### Formules statistiques (`BenchmarkStats`)
 
-On peut ouvrir les CSV avec LibreOffice Calc ou Excel. Conserver les fichiers bruts : ne recopier dans le rapport que les moyennes sans garder les échantillons serait une mauvaise pratique.
+- **Moyenne** : somme des latences / `n`.
+- **Médiane** : valeur centrale si `n` est impair ; moyenne des deux valeurs centrales si `n` est pair.
+- **p95** : méthode du rang le plus proche (*nearest-rank*), indice `ceil(0,95 × n) - 1` (soit la 950e valeur triée sur 1 000).
+- **Écart-type (`stddev_ms`)** : écart-type d'échantillon corrigé (`n - 1`, Bessel) et **coefficient de variation (`cv_percent`)** = `(écart-type / moyenne) × 100`.
+- **Appels/s séquentiels** : `n / durée_totale_en_secondes`.
 
-## Indicateurs
+---
 
-- **Moyenne** : somme des latences individuelles / 1 000.
-- **Médiane** : valeur qui coupe les observations en deux.
-- **p95** : 95 % des appels ont une latence inférieure ou égale à cette valeur.
-- **Minimum / maximum** : extrêmes observés.
-- **Appels/s** : 1 000 divisé par le temps total de la série. Ici, les appels sont séquentiels ; ce chiffre n'est pas un test de charge concurrente.
+## 7. Analyse honnête de la dérive entre séries
 
-Pour le rapport, calculer la moyenne des 5 moyennes de série pour chaque configuration. Présenter aussi la dispersion (min/max ou écart-type) et le p95. Ne pas mélanger les cinq séries dans une moyenne sans conserver les résultats par série.
+Les mesures montrent régulièrement une baisse de latence entre la série 1 et la série 5 (par exemple de ~1,78 ms à ~0,62 ms sur serveur froid, puis de ~1,22 ms à ~0,42 ms lors d'une seconde campagne sur ce même serveur désormais chaud), alors que la médiane **à l'intérieur d'une série** reste stable.
 
-## Précautions pour une comparaison valable
+Causes techniques observées :
+1. **Compilation JIT progressive (client et serveur)** : le compteur `client_jit_time_ms_delta` montre plusieurs centaines de millisecondes de compilation C1/C2 côté client lors des premières séries (ex. +564 ms à +1 071 ms). Le serveur subit le même phénomène lors de sa première campagne, puis conserve son code natif compilé pour les campagnes suivantes.
+2. **Partage des ressources matérielles en local** : lorsque client et serveur tournent sur la même machine, les threads de compilation JIT des deux JVM se disputent les mêmes cœurs CPU que les appels mesurés, puis cette contention disparaît une fois le code stabilisé.
+3. **Gestion énergétique du processeur et caches** : montée en fréquence CPU (*turbo / governor*) et mise en cache des pages H2 (`DB_CLOSE_DELAY=-1` maintient déjà la base ouverte en mémoire entre deux connexions JDBC).
 
-- Garder le même compte, le même RPC, la même version du code, le même JDK autant que possible et une base de test comparable.
-- Fermer les tâches lourdes, téléchargements et synchronisations pendant les essais.
-- Ne pas déplacer les machines pendant les essais Wi-Fi ; noter la qualité du signal et la bande Wi-Fi si elle est connue.
-- Ne pas exécuter plusieurs benchmarks en même temps.
-- Faire les essais locaux et distants dans des conditions proches, idéalement plusieurs fois.
-- Les résultats Ubuntu-local, Windows-local et Ubuntu-vers-Windows ne permettent pas d'attribuer toute différence au Wi-Fi : le système d'exploitation, le matériel et l'emplacement du serveur changent aussi. Le test distribué mesure l'expérience réelle client/serveur sur Wi-Fi, pas le coût isolé du réseau.
-- Le protocole actuel utilise `usePlaintext()` et le mot de passe est transmis sans TLS. À réserver à un réseau Wi-Fi privé et maîtrisé, jamais à un réseau public ou partagé non fiable.
-
-## Si la connexion distante échoue
-
-- Vérifier que `BankServer` est démarré et affiche le port 50051.
-- Vérifier l'adresse IPv4 Wi-Fi du serveur Windows (elle peut changer).
-- Vérifier la règle du pare-feu Windows pour TCP 50051.
-- Vérifier `nc -vz ... 50051` depuis Ubuntu.
-- Vérifier les identifiants et l'accès au compte `ACC0001`.
+**Règle méthodologique :** il ne faut pas gonfler artificiellement l'échauffement pour masquer ce comportement réel d'une JVM HotSpot. Il faut au contraire documenter `--server-state` (`froid` vs `chaud`), conserver les 5 séries distinctes et présenter à la fois la moyenne inter-séries et l'écart entre la série 1 et la série 5.

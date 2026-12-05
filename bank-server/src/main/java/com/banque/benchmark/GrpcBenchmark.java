@@ -10,141 +10,173 @@ import io.grpc.Metadata;
 import io.grpc.StatusRuntimeException;
 import io.grpc.stub.MetadataUtils;
 
-import java.io.IOException;
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.time.LocalDateTime;
-import java.time.format.DateTimeFormatter;
-import java.util.Arrays;
+import java.time.OffsetDateTime;
 import java.util.Locale;
 import java.util.concurrent.TimeUnit;
 
-/** Benchmark séquentiel de GetBalance : mesure la latence de bout en bout d'un appel gRPC. */
+/**
+ * Benchmark séquentiel de {@code GetBalance} : mesure la latence de bout en bout d'un appel gRPC unary côté client.
+ *
+ * <p>Protocole expérimental (Phase 1 fiabilisée) :
+ * <ul>
+ *   <li>Ouverture du canal HTTP/2, authentification {@code Login} et appel de vérification hors chronométrage.</li>
+ *   <li>Saisie masquée du mot de passe par défaut (jamais stocké dans les fichiers produits, effacé de la mémoire
+ *       dès le jeton de session obtenu).</li>
+ *   <li>Avant chaque série : phase d'échauffement ({@code --warmup}, défaut 3 000 appels), puis mesure individuelle
+ *       de {@code --calls} appels séquentiels (défaut 1 000) avec {@link System#nanoTime()}.</li>
+ *   <li>Écriture progressive sur disque après chaque série ({@code samples-*.csv}, {@code summary-*.csv}
+ *       et {@code metadata-*.properties}) avec crochet d'arrêt JVM en cas d'interruption (Ctrl+C).</li>
+ *   <li>Suivi de l'activité JIT et GC côté client par série pour analyser honnêtement la dérive inter-séries.</li>
+ * </ul>
+ */
 public final class GrpcBenchmark {
-    private static final int PORT = 50051;
-    private static final int WARMUP_CALLS = 3_000;
-    private static final int CALLS_PER_RUN = 1_000;
-    private static final int RUNS = 5;
-    private static final String ACCOUNT_ID = "ACC0001";
 
     private GrpcBenchmark() {}
 
     public static void main(String[] args) throws Exception {
-        if (args.length < 4 || args.length > 5) {
-            System.out.println("Usage : GrpcBenchmark <hote_serveur> <identifiant> <mot_de_passe> <scenario> [dossier_sortie]");
-            System.out.println("Exemple local : GrpcBenchmark localhost admin motdepasse local-ubuntu");
-            System.out.println("Exemple Wi-Fi : GrpcBenchmark 192.168.1.20 admin motdepasse wifi-ubuntu-vers-windows");
-            System.out.println("Le scénario doit identifier clairement la configuration testée.");
+        if (BenchmarkConfig.isHelpRequested(args)) {
+            System.out.println(BenchmarkConfig.usageText());
             return;
         }
 
-        String host = args[0];
-        String username = args[1];
-        String password = args[2];
-        String scenario = args[3].replaceAll("[^a-zA-Z0-9._-]", "_");
-        Path outputDirectory = args.length == 5 ? Path.of(args[4]) : Path.of("benchmark-results");
-        Files.createDirectories(outputDirectory);
+        BenchmarkConfig config;
+        try {
+            config = BenchmarkConfig.parse(args);
+        } catch (IllegalArgumentException e) {
+            System.err.println("Erreur de configuration : " + e.getMessage());
+            System.exit(2);
+            return;
+        }
 
-        String timestamp = LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss"));
-        Path samplesFile = outputDirectory.resolve("samples-" + scenario + "-" + timestamp + ".csv");
-        Path summaryFile = outputDirectory.resolve("summary-" + scenario + "-" + timestamp + ".csv");
+        if (config.passwordPassedOnCli()) {
+            System.err.println("[AVERTISSEMENT SÉCURITÉ] Le mot de passe a été passé en argument de ligne de commande.");
+            System.err.println("Préférez la saisie masquée : GrpcBenchmark <hote> <identifiant> <scenario> [options]");
+        }
 
-        ManagedChannel channel = ManagedChannelBuilder.forAddress(host, PORT)
-                .usePlaintext() // Cohérent avec la configuration actuelle du projet ; réseau de confiance uniquement.
+        OffsetDateTime campaignStart = OffsetDateTime.now();
+        ManagedChannel channel = ManagedChannelBuilder.forAddress(config.host(), config.port())
+                .usePlaintext() // Cohérent avec la configuration actuelle du projet ; réseau privé de TP uniquement.
                 .build();
 
-        try {
-            // L'authentification et l'établissement du canal sont volontairement hors chronométrage.
-            BankServiceGrpc.BankServiceBlockingStub unauthenticated = BankServiceGrpc.newBlockingStub(channel);
-            LoginReply session = unauthenticated.login(LoginRequest.newBuilder()
-                    .setUsername(username)
-                    .setPassword(password)
-                    .build());
+        try (CampaignWriter writer = new CampaignWriter(config, campaignStart)) {
+            Thread shutdownHook = new Thread(
+                    () -> writer.markInterruptedIfRunning("Processus interrompu avant la fin des séries prévues."),
+                    "benchmark-shutdown-hook"
+            );
+            Runtime.getRuntime().addShutdownHook(shutdownHook);
 
-            Metadata headers = new Metadata();
-            headers.put(Metadata.Key.of("authorization", Metadata.ASCII_STRING_MARSHALLER),
-                    "Bearer " + session.getToken());
-            BankServiceGrpc.BankServiceBlockingStub stub = unauthenticated
-                    .withInterceptors(MetadataUtils.newAttachHeadersInterceptor(headers));
-            AccountRequest request = AccountRequest.newBuilder().setAccountId(ACCOUNT_ID).build();
-
-            // Vérifie avant la mesure que le compte est accessible et que les appels peuvent réussir.
-            stub.getBalance(request);
-
-            String clientOs = System.getProperty("os.name") + " " + System.getProperty("os.version");
-            String javaVersion = System.getProperty("java.version");
-            System.out.println("=== DAOBANK / BENCHMARK gRPC ===");
-            System.out.println("Scénario       : " + scenario);
-            System.out.println("Serveur        : " + host + ":" + PORT);
-            System.out.println("Utilisateur    : " + session.getUsername());
-            System.out.println("Client OS      : " + clientOs);
-            System.out.println("Java           : " + javaVersion);
-            System.out.println("RPC mesuré     : GetBalance(" + ACCOUNT_ID + ")");
-            System.out.println("Échauffement   : " + WARMUP_CALLS + " appels avant chaque série");
-            System.out.println("Mesure         : " + RUNS + " séries de " + CALLS_PER_RUN + " appels séquentiels");
-            System.out.println("CSV échantillons : " + samplesFile.toAbsolutePath());
-            System.out.println("CSV synthèse     : " + summaryFile.toAbsolutePath());
-
-            StringBuilder samplesCsv = new StringBuilder(
-                    "scenario,server_host,client_os,java_version,run,request_index,latency_ns\n");
-            StringBuilder summaryCsv = new StringBuilder(
-                    "scenario,server_host,client_os,java_version,run,calls,total_ms,mean_ms,median_ms,p95_ms,min_ms,max_ms,serial_calls_per_second\n");
-
-            for (int run = 1; run <= RUNS; run++) {
-                for (int i = 0; i < WARMUP_CALLS; i++) {
-                    stub.getBalance(request);
+            try {
+                // 1. Authentification et vérification d'accès hors chronométrage
+                BankServiceGrpc.BankServiceBlockingStub unauthenticated = BankServiceGrpc.newBlockingStub(channel);
+                LoginReply session;
+                try {
+                    session = unauthenticated
+                            .withDeadlineAfter(config.deadlineSeconds(), TimeUnit.SECONDS)
+                            .login(LoginRequest.newBuilder()
+                                    .setUsername(config.username())
+                                    .setPassword(config.passwordAsString())
+                                    .build());
+                } finally {
+                    // Le mot de passe en clair n'est plus nécessaire dès la tentative de Login terminée
+                    config.clearPassword();
                 }
 
-                long[] latencies = new long[CALLS_PER_RUN];
-                long batchStart = System.nanoTime();
-                for (int i = 0; i < CALLS_PER_RUN; i++) {
-                    long callStart = System.nanoTime();
-                    stub.getBalance(request);
-                    latencies[i] = System.nanoTime() - callStart;
+                Metadata headers = new Metadata();
+                headers.put(Metadata.Key.of("authorization", Metadata.ASCII_STRING_MARSHALLER),
+                        "Bearer " + session.getToken());
+                BankServiceGrpc.BankServiceBlockingStub stub = unauthenticated
+                        .withInterceptors(MetadataUtils.newAttachHeadersInterceptor(headers));
+                AccountRequest request = AccountRequest.newBuilder()
+                        .setAccountId(config.accountId())
+                        .build();
+
+                // Vérifie avant la mesure que le compte de test existe et appartient bien à l'utilisateur connecté
+                callGetBalance(stub, request, config.deadlineSeconds());
+
+                printBanner(config, writer, session.getUsername());
+
+                double[] runMeansNs = new double[config.runs()];
+
+                // 2. Exécution des séries avec sauvegarde progressive à chaque série terminée
+                for (int run = 1; run <= config.runs(); run++) {
+                    for (int i = 0; i < config.warmupCalls(); i++) {
+                        callGetBalance(stub, request, config.deadlineSeconds());
+                    }
+
+                    CampaignWriter.JvmSnapshot jvmBefore = CampaignWriter.JvmSnapshot.capture();
+                    OffsetDateTime runStartedAt = OffsetDateTime.now();
+                    long[] latencies = new long[config.callsPerRun()];
+
+                    long batchStart = System.nanoTime();
+                    for (int i = 0; i < config.callsPerRun(); i++) {
+                        long callStart = System.nanoTime();
+                        callGetBalance(stub, request, config.deadlineSeconds());
+                        latencies[i] = System.nanoTime() - callStart;
+                    }
+                    long batchElapsed = System.nanoTime() - batchStart;
+                    OffsetDateTime runFinishedAt = OffsetDateTime.now();
+                    CampaignWriter.JvmSnapshot jvmAfter = CampaignWriter.JvmSnapshot.capture();
+
+                    BenchmarkStats stats = BenchmarkStats.fromNanoseconds(latencies);
+                    runMeansNs[run - 1] = stats.meanNs();
+
+                    writer.recordCompletedRun(
+                            run, runStartedAt, runFinishedAt,
+                            latencies, batchElapsed, stats,
+                            jvmBefore, jvmAfter
+                    );
+
+                    double totalMs = batchElapsed / 1_000_000.0;
+                    double serialCallsPerSecond = config.callsPerRun() / (batchElapsed / 1_000_000_000.0);
+                    long jitDelta = (jvmBefore.jitCompilationTimeMs() >= 0 && jvmAfter.jitCompilationTimeMs() >= 0)
+                            ? Math.max(0L, jvmAfter.jitCompilationTimeMs() - jvmBefore.jitCompilationTimeMs())
+                            : -1L;
+                    long gcDelta = Math.max(0L, jvmAfter.gcTimeMs() - jvmBefore.gcTimeMs());
+
+                    System.out.printf(Locale.ROOT,
+                            "Série %d/%d | total %.2f ms | moy %.4f ms | méd %.4f ms | p95 %.4f ms | min %.4f ms | max %.4f ms | écart-type %.4f ms (CV %.1f%%) | %.2f appels/s | JIT +%d ms, GC +%d ms%n",
+                            run, config.runs(), totalMs,
+                            stats.meanMs(), stats.medianMs(), stats.p95Ms(),
+                            stats.minMs(), stats.maxMs(),
+                            stats.stdDevMs(), stats.cvPercent(),
+                            serialCallsPerSecond, jitDelta, gcDelta);
                 }
-                long batchElapsed = System.nanoTime() - batchStart;
 
-                Stats stats = Stats.from(latencies);
-                double totalMs = batchElapsed / 1_000_000.0;
-                double serialCallsPerSecond = CALLS_PER_RUN / (batchElapsed / 1_000_000_000.0);
+                BenchmarkStats interRun = BenchmarkStats.acrossRunMeans(runMeansNs);
+                writer.markCompleted(interRun);
 
-                for (int i = 0; i < latencies.length; i++) {
-                    samplesCsv.append(csv(scenario)).append(',')
-                            .append(csv(host)).append(',')
-                            .append(csv(clientOs)).append(',')
-                            .append(csv(javaVersion)).append(',')
-                            .append(run).append(',').append(i + 1).append(',')
-                            .append(latencies[i]).append('\n');
-                }
-
-                summaryCsv.append(csv(scenario)).append(',')
-                        .append(csv(host)).append(',').append(csv(clientOs)).append(',')
-                        .append(csv(javaVersion)).append(',').append(run).append(',')
-                        .append(CALLS_PER_RUN).append(',')
-                        .append(decimal(totalMs)).append(',')
-                        .append(decimal(stats.meanNs / 1_000_000.0)).append(',')
-                        .append(decimal(stats.medianNs / 1_000_000.0)).append(',')
-                        .append(decimal(stats.p95Ns / 1_000_000.0)).append(',')
-                        .append(decimal(stats.minNs / 1_000_000.0)).append(',')
-                        .append(decimal(stats.maxNs / 1_000_000.0)).append(',')
-                        .append(decimal(serialCallsPerSecond)).append('\n');
-
+                System.out.println("\n--- Synthèse inter-séries (" + config.runs() + " séries de "
+                        + config.callsPerRun() + " appels mesurés) ---");
                 System.out.printf(Locale.ROOT,
-                        "Série %d/%d | total %.2f ms | moyenne %.4f ms | médiane %.4f ms | p95 %.4f ms | min %.4f ms | max %.4f ms | %.2f appels/s%n",
-                        run, RUNS, totalMs, stats.meanNs / 1_000_000.0,
-                        stats.medianNs / 1_000_000.0, stats.p95Ns / 1_000_000.0,
-                        stats.minNs / 1_000_000.0, stats.maxNs / 1_000_000.0,
-                        serialCallsPerSecond);
-            }
+                        "Moyenne des moyennes : %.4f ms | Médiane : %.4f ms | Min série : %.4f ms | Max série : %.4f ms | Écart-type inter-séries : %.4f ms (CV %.1f%%)%n",
+                        interRun.meanMs(), interRun.medianMs(),
+                        interRun.minMs(), interRun.maxMs(),
+                        interRun.stdDevMs(), interRun.cvPercent());
+                System.out.println("Campagne terminée et enregistrée sous l'identifiant : " + writer.campaignId());
 
-            Files.writeString(samplesFile, samplesCsv);
-            Files.writeString(summaryFile, summaryCsv);
-            System.out.println("\nBenchmark terminé. Chaque série contient exactement 1 000 appels mesurés.");
-        } catch (StatusRuntimeException e) {
-            System.err.println("Échec gRPC : " + e.getStatus());
-            System.err.println("Vérifie l'hôte, le port, les identifiants, le compte ACC0001 et le pare-feu.");
-            throw e;
+            } catch (StatusRuntimeException e) {
+                String detail = "gRPC " + e.getStatus().getCode()
+                        + (e.getStatus().getDescription() != null ? " : " + e.getStatus().getDescription() : "")
+                        + " (séries complétées : " + writer.completedRuns() + "/" + config.runs() + ")";
+                writer.markFailed(detail);
+                System.err.println("\nÉchec gRPC pendant la campagne : " + detail);
+                System.err.println("Vérifiez l'hôte, le port, les identifiants, l'accès au compte "
+                        + config.accountId() + " et le pare-feu.");
+                System.err.println("Les séries déjà terminées ont été préservées dans : "
+                        + writer.summaryFile().toAbsolutePath());
+                throw e;
+            } catch (RuntimeException | Error e) {
+                writer.markFailed(e.getClass().getSimpleName() + ": " + e.getMessage());
+                throw e;
+            } finally {
+                try {
+                    Runtime.getRuntime().removeShutdownHook(shutdownHook);
+                } catch (IllegalStateException ignored) {
+                    // La JVM est déjà en cours d'arrêt : le crochet s'exécute normalement.
+                }
+            }
         } finally {
+            config.clearPassword();
             channel.shutdown();
             if (!channel.awaitTermination(5, TimeUnit.SECONDS)) {
                 channel.shutdownNow();
@@ -152,25 +184,32 @@ public final class GrpcBenchmark {
         }
     }
 
-    private static String decimal(double value) {
-        return String.format(Locale.ROOT, "%.6f", value);
+    private static void callGetBalance(
+            BankServiceGrpc.BankServiceBlockingStub stub,
+            AccountRequest request,
+            int deadlineSeconds
+    ) {
+        stub.withDeadlineAfter(deadlineSeconds, TimeUnit.SECONDS).getBalance(request);
     }
 
-    private static String csv(String value) {
-        return "\"" + value.replace("\"", "\"\"") + "\"";
-    }
-
-    private record Stats(long minNs, long maxNs, double meanNs,
-                         double medianNs, long p95Ns) {
-        private static Stats from(long[] values) {
-            long[] sorted = values.clone();
-            Arrays.sort(sorted);
-            long sum = 0;
-            for (long value : values) sum += value;
-            double median = (sorted[sorted.length / 2 - 1] + sorted[sorted.length / 2]) / 2.0;
-            int p95Index = (int) Math.ceil(0.95 * sorted.length) - 1;
-            return new Stats(sorted[0], sorted[sorted.length - 1],
-                    (double) sum / values.length, median, sorted[p95Index]);
-        }
+    private static void printBanner(BenchmarkConfig config, CampaignWriter writer, String authenticatedUser) {
+        System.out.println("=== DAOBANK / BENCHMARK gRPC (Phase 1) ===");
+        System.out.println("ID campagne      : " + writer.campaignId());
+        System.out.println("Scénario         : " + config.scenario());
+        System.out.println("Serveur          : " + config.host() + ":" + config.port()
+                + " (état déclaré : " + config.serverState() + ")");
+        System.out.println("Utilisateur      : " + authenticatedUser);
+        System.out.println("Client OS        : " + writer.clientOs());
+        System.out.println("Java client      : " + writer.clientJavaVersion());
+        System.out.println("RPC mesuré       : GetBalance(" + config.accountId() + ") [deadline "
+                + config.deadlineSeconds() + " s]");
+        System.out.println("Échauffement     : " + config.warmupCalls() + " appels avant chaque série");
+        System.out.println("Mesure           : " + config.runs() + " séries de "
+                + config.callsPerRun() + " appels séquentiels ("
+                + ((long) config.runs() * config.callsPerRun()) + " appels mesurés au total)");
+        System.out.println("CSV échantillons : " + writer.samplesFile().toAbsolutePath());
+        System.out.println("CSV synthèse     : " + writer.summaryFile().toAbsolutePath());
+        System.out.println("Métadonnées      : " + writer.metadataFile().toAbsolutePath());
+        System.out.println();
     }
 }
