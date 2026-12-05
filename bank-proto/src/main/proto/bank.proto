@@ -15,6 +15,10 @@ service BankService {
 
   // Liste les comptes de l'utilisateur CONNECTÉ (l'identité vient du jeton, rien à préciser dans la requête).
   rpc ListAccounts (ListAccountsRequest) returns (ListAccountsReply);
+
+  // Abonnement continu (server streaming longue durée, distinct de GetHistory) aux signaux d'actualisation
+  // des comptes de l'utilisateur connecté. N'expose aucun solde ni montant : le client relit l'état serveur.
+  rpc SubscribeAccountEvents (SubscribeAccountEventsRequest) returns (stream AccountEvent);
 }
 
 // Tous les montants sont en CENTIMES (10000 = 100,00)
@@ -75,4 +79,18 @@ message AccountInfo {
 
 message ListAccountsReply {
   repeated AccountInfo accounts = 1;    // repeated = liste
+}
+
+// Vide = s'abonner à TOUS les comptes appartenant à l'utilisateur identifié par le jeton.
+// Si account_id est renseigné, le serveur vérifie que ce compte appartient bien à l'appelant.
+message SubscribeAccountEventsRequest {
+  string account_id = 1;
+}
+
+// Signal léger d'actualisation émis UNIQUEMENT après le COMMIT SQL d'une opération.
+// Volontairement SANS solde ni montant : le client doit toujours relire la vérité auprès du serveur.
+message AccountEvent {
+  string event_type = 1;                // SUBSCRIPTION_READY, VIREMENT_ENTRANT, VIREMENT_SORTANT, DEPOT, RETRAIT
+  string account_id = 2;                // compte concerné appartenant au destinataire du flux
+  string timestamp = 3;                 // horodatage ISO-8601 côté serveur
 }

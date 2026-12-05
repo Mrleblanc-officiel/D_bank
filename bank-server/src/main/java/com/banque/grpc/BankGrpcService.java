@@ -19,11 +19,26 @@ public class BankGrpcService extends BankServiceGrpc.BankServiceImplBase {
     private final BankService bankService;
     private final UserRepository users;
     private final SessionStore sessions;
+    private final AccountEventHub eventHub;
 
     public BankGrpcService(BankService bankService, UserRepository users, SessionStore sessions) {
+        this(bankService, users, sessions, new AccountEventHub());
+    }
+
+    public BankGrpcService(
+            BankService bankService,
+            UserRepository users,
+            SessionStore sessions,
+            AccountEventHub eventHub
+    ) {
         this.bankService = bankService;
         this.users = users;
         this.sessions = sessions;
+        this.eventHub = eventHub;
+    }
+
+    public AccountEventHub eventHub() {
+        return eventHub;
     }
 
     /**
@@ -62,22 +77,44 @@ public class BankGrpcService extends BankServiceGrpc.BankServiceImplBase {
 
     @Override
     public void deposit(AmountRequest request, StreamObserver<BalanceReply> observer) {
-        reply(observer, () -> balanceReply(
-                request.getAccountId(),
-                bankService.deposit(currentUserId(), request.getAccountId(), request.getAmount())));
+        reply(observer, () -> {
+            long userId = currentUserId();
+            long newBalance = bankService.deposit(userId, request.getAccountId(), request.getAmount());
+            // Émis UNIQUEMENT après le retour de deposit(), donc après le COMMIT SQL :
+            // actualise aussi une éventuelle seconde fenêtre ouverte par le même utilisateur.
+            eventHub.publishAfterCommit(userId, request.getAccountId(), AccountEventHub.EVENT_DEPOT);
+            return balanceReply(request.getAccountId(), newBalance);
+        });
     }
 
     @Override
     public void withdraw(AmountRequest request, StreamObserver<BalanceReply> observer) {
-        reply(observer, () -> balanceReply(
-                request.getAccountId(),
-                bankService.withdraw(currentUserId(), request.getAccountId(), request.getAmount())));
+        reply(observer, () -> {
+            long userId = currentUserId();
+            long newBalance = bankService.withdraw(userId, request.getAccountId(), request.getAmount());
+            // Émis UNIQUEMENT après le COMMIT SQL
+            eventHub.publishAfterCommit(userId, request.getAccountId(), AccountEventHub.EVENT_RETRAIT);
+            return balanceReply(request.getAccountId(), newBalance);
+        });
     }
 
     @Override
     public void transfer(TransferRequest request, StreamObserver<TransferReply> observer) {
         reply(observer, () -> {
-            bankService.transfer(currentUserId(), request.getFromAccount(), request.getToAccount(), request.getAmount());
+            long senderUserId = currentUserId();
+            BankService.TransferOutcome outcome = bankService.transfer(
+                    senderUserId, request.getFromAccount(), request.getToAccount(), request.getAmount());
+
+            // À ce point précis, inTransaction(...) a déjà exécuté c.commit() avec succès.
+            // Si la transaction avait échoué (solde insuffisant, compte introuvable...), une exception aurait été
+            // levée avant d'atteindre ces lignes et aucun événement n'aurait été publié.
+            eventHub.publishAfterCommit(
+                    outcome.recipientUserId(), outcome.toAccountId(), AccountEventHub.EVENT_VIREMENT_ENTRANT);
+            if (outcome.recipientUserId() != senderUserId) {
+                eventHub.publishAfterCommit(
+                        senderUserId, outcome.fromAccountId(), AccountEventHub.EVENT_VIREMENT_SORTANT);
+            }
+
             return TransferReply.newBuilder()
                     .setSuccess(true)
                     .setMessage("Virement effectué")
@@ -115,6 +152,29 @@ public class BankGrpcService extends BankServiceGrpc.BankServiceImplBase {
             }
             return builder.build();
         });
+    }
+
+    /**
+     * Abonnement server-streaming longue durée aux signaux d'actualisation des comptes de l'utilisateur connecté.
+     * Si {@code account_id} est précisé, on vérifie immédiatement qu'il appartient bien à {@code currentUserId()}
+     * (sinon {@code NOT_FOUND}, exactement comme {@code GetBalance} : aucune fuite d'existence d'un compte tiers).
+     */
+    @Override
+    public void subscribeAccountEvents(
+            SubscribeAccountEventsRequest request,
+            StreamObserver<AccountEvent> observer
+    ) {
+        try {
+            long userId = currentUserId();
+            String filterAccount = request.getAccountId().trim();
+            if (!filterAccount.isEmpty()) {
+                // Vérifie en base que l'utilisateur possède ce compte (lève NoSuchElementException -> NOT_FOUND sinon)
+                bankService.getBalance(userId, filterAccount);
+            }
+            eventHub.register(userId, filterAccount, observer);
+        } catch (RuntimeException e) {
+            sendError(observer, e);
+        }
     }
 
     /**

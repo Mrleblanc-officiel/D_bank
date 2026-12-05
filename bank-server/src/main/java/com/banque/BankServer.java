@@ -29,7 +29,10 @@ public class BankServer {
                 .start();
 
         System.out.println("Serveur gRPC démarré sur le port " + PORT);
-        Runtime.getRuntime().addShutdownHook(new Thread(server::shutdown));
+        Runtime.getRuntime().addShutdownHook(new Thread(() -> {
+            service.eventHub().closeAll();
+            server.shutdown();
+        }));
         server.awaitTermination();
     }
 }

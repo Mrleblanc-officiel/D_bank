@@ -65,11 +65,14 @@ public class BankService {
         });
     }
 
+    /** Résultat interne d'un virement validé (après commit), permettant de notifier le propriétaire destinataire. */
+    public record TransferOutcome(long recipientUserId, String fromAccountId, String toAccountId) {}
+
     /** Le compte SOURCE doit appartenir à l'appelant ; le compte destination doit seulement exister. */
-    public void transfer(long userId, String fromId, String toId, long amount) {
+    public TransferOutcome transfer(long userId, String fromId, String toId, long amount) {
         if (fromId.equals(toId)) throw new IllegalArgumentException("Les deux comptes doivent être différents");
         checkAmount(amount);
-        inTransaction(c -> {
+        return inTransaction(c -> {
             // Verrouille les DEUX lignes, toujours dans l'ordre des ids (ORDER BY) : évite l'interblocage
             // quand deux virements croisés (A->B et B->A) arrivent en même temps.
             Map<String, long[]> rows = new HashMap<>(); // id -> {propriétaire, solde}
@@ -96,7 +99,7 @@ public class BankService {
             String transferId = UUID.randomUUID().toString();
             record(c, fromId, "VIREMENT_SORTANT", amount, newFrom, transferId, toId);
             record(c, toId, "VIREMENT_ENTRANT", amount, newTo, transferId, fromId);
-            return null;
+            return new TransferOutcome(to[0], fromId, toId);
         });
     }
 

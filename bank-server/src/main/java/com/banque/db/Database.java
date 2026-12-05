@@ -14,13 +14,14 @@ import java.sql.Statement;
  */
 public final class Database {
 
-    private static final String URL = "jdbc:h2:file:./data/daobank;DB_CLOSE_DELAY=-1";
+    public static final String DEFAULT_URL = "jdbc:h2:file:./data/daobank;DB_CLOSE_DELAY=-1";
 
     private Database() {}
 
     /** Ouvre une connexion. Les appelants la ferment avec try-with-resources. */
     public static Connection connection() throws SQLException {
-        return DriverManager.getConnection(URL, "sa", "");
+        String url = System.getProperty("daobank.jdbc.url", DEFAULT_URL);
+        return DriverManager.getConnection(url, "sa", "");
     }
 
     /** Crée les tables si elles n'existent pas encore (sans danger si on l'appelle plusieurs fois). */

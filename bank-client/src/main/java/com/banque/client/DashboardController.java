@@ -1,5 +1,6 @@
 package com.banque.client;
 
+import com.banque.client.model.AccountEventNotification;
 import com.banque.client.model.AccountView;
 import com.banque.client.model.TransactionView;
 import com.banque.client.util.Money;
@@ -57,6 +58,7 @@ public class DashboardController {
 
     private String selectedAccountId; // compte actuellement affiché
     private Task<Void> historyTask;   // lecture de flux en cours (annulée si on change de compte)
+    private long historyGeneration;   // numéro de génération monotone : évite tout doublon entre 2 flux rapprochés
     private boolean busy;             // vrai pendant un dépôt / retrait / virement (évite le double clic)
     private long totalIncomingCents;  // agrégats incrémentaux : pas de relecture complète à chaque ligne du flux
     private long totalOutgoingCents;
@@ -68,6 +70,7 @@ public class DashboardController {
         configureHistoryTable();
         refreshButtons();   // aucun compte sélectionné au départ : les boutons d'opération sont grisés
         loadAccounts(null, null);
+        startRealtimeSubscription();
     }
 
     // ---------- configuration des composants ----------
@@ -163,7 +166,8 @@ public class DashboardController {
     }
 
     private void loadHistory(String accountId) {
-        if (historyTask != null) historyTask.cancel(); // l'utilisateur a changé de compte : on abandonne l'ancien flux
+        if (historyTask != null) historyTask.cancel(); // l'utilisateur a changé de compte ou actualisé : on abandonne l'ancien flux
+        final long expectedGeneration = ++historyGeneration;
         historyTable.getItems().clear();
         resetAnalytics();
         hideMessage();
@@ -174,8 +178,8 @@ public class DashboardController {
                 Main.client().streamHistory(accountId, transaction -> {
                     if (isCancelled()) return false;
                     Platform.runLater(() -> { // retour sur le thread d'INTERFACE pour ajouter la ligne
-                        // Garde-fou : un vieux flux ne doit pas écrire dans le tableau d'un AUTRE compte
-                        if (accountId.equals(selectedAccountId)) {
+                        // Double garde-fou : même compte ET même génération de rechargement (zéro doublon)
+                        if (expectedGeneration == historyGeneration && accountId.equals(selectedAccountId)) {
                             historyTable.getItems().add(transaction);
                             updateAnalytics(transaction);
                         }
@@ -185,9 +189,51 @@ public class DashboardController {
                 return null;
             }
         };
-        task.setOnFailed(e -> handleError(task.getException()));
+        task.setOnFailed(e -> {
+            if (!task.isCancelled()) {
+                handleError(task.getException());
+            }
+        });
         historyTask = task;
         runInBackground(task, "load-history");
+    }
+
+    /**
+     * Démarre l'abonnement gRPC aux signaux d'actualisation après authentification.
+     * La notification sert UNIQUEMENT de signal : tous les soldes et mouvements affichés sont relus
+     * depuis le serveur via {@link #loadAccounts(String, String)}.
+     */
+    private void startRealtimeSubscription() {
+        Main.client().startEventSubscription(
+                event -> Platform.runLater(() -> handleIncomingAccountEvent(event)),
+                () -> Platform.runLater(() -> {
+                    if (historyTask != null) historyTask.cancel();
+                    Main.client().logout();
+                    Main.showScreen("login.fxml");
+                })
+        );
+    }
+
+    private void handleIncomingAccountEvent(AccountEventNotification event) {
+        if (!Main.client().isLoggedIn()) {
+            return;
+        }
+        if (event.isInitialHandshake()) {
+            // Si le flux vient de se reconnecter après une coupure réseau, on resynchronise l'écran avec le serveur
+            if (event.reconnectedAfterOutage() && !busy) {
+                loadAccounts(selectedAccountId, null);
+            }
+            return;
+        }
+        // Si une opération locale (dépôt, retrait, virement initié ici) est déjà en train de recharger,
+        // son propre setOnSucceeded relira tout depuis le serveur.
+        if (busy) {
+            return;
+        }
+        String infoBanner = event.isIncomingTransfer()
+                ? "Nouveau virement reçu sur le compte " + event.accountId() + " — solde et historique actualisés."
+                : null;
+        loadAccounts(selectedAccountId, infoBanner);
     }
 
     /** Réinitialise les indicateurs au changement de compte ou au rechargement de l'historique. */
@@ -342,6 +388,7 @@ public class DashboardController {
     @FXML
     private void handleLogout() {
         if (historyTask != null) historyTask.cancel();
+        Main.client().stopEventSubscription();
         Main.client().logout();
         Main.showScreen("login.fxml");
     }

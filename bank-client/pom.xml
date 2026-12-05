@@ -28,6 +28,12 @@
         <dependency> <!-- FXML : permet de décrire l'écran en XML (ÉTAPE 3) -->
             <groupId>org.openjfx</groupId><artifactId>javafx-fxml</artifactId><version>${javafx.version}</version>
         </dependency>
+        <dependency> <!-- tests d'intégration JUnit 5 (abonnement gRPC et reconnexion) -->
+            <groupId>org.junit.jupiter</groupId>
+            <artifactId>junit-jupiter</artifactId>
+            <version>${junit.version}</version>
+            <scope>test</scope>
+        </dependency>
     </dependencies>
 
     <build>

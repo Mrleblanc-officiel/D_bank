@@ -48,7 +48,8 @@ Le service `BankService` expose actuellement :
 | `Deposit` | Effectuer un dépôt | Unary |
 | `Withdraw` | Effectuer un retrait | Unary |
 | `Transfer` | Transférer entre deux comptes | Unary |
-| `GetHistory` | Recevoir l'historique transaction par transaction | Server streaming |
+| `GetHistory` | Recevoir l'historique transaction par transaction | Server streaming (fini) |
+| `SubscribeAccountEvents` | Recevoir en temps réel les signaux d'actualisation après commit (notamment lors d'un virement reçu) | Server streaming (continu) |
 
 **Montants :** le contrat transporte les montants en centimes dans des champs `int64`. Exemple : `10000` représente `100,00 FCFA`. Le client utilise `Money` pour convertir les saisies et les affichages sans passer par `double`.
 
