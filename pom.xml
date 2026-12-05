@@ -14,6 +14,7 @@
     <modules>
         <module>bank-proto</module>     <!-- contrat gRPC partagé -->
         <module>benchmark-core</module> <!-- moteur de benchmark gRPC indépendant (sans JavaFX ni H2) -->
+        <module>benchmark-ui</module>   <!-- DAOBANK Benchmark Studio (application JavaFX indépendante) -->
         <module>bank-server</module>    <!-- serveur (backend) -->
         <module>bank-client</module>    <!-- client JavaFX (application bancaire) -->
     </modules>

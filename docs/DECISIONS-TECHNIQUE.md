@@ -53,3 +53,13 @@ Ce document recense et justifie les décisions d'architecture et d'implémentati
 ## DT-08 — Qualification scientifique stricte : latence séquentielle vs charge concurrente et débit
 - **Décision :** inscrire explicitement `measurement_mode = SEQUENTIAL_LATENCY_SINGLE_CLIENT` dans chaque fichier CSV et métadonnées, restreindre les opérations répétées aux RPC de lecture idempotents (`GetBalance`, `ListAccounts`, `GetHistory`) pour ne pas polluer les soldes ni faire grossir artificiellement la table `transactions` en cours de mesure, et faire vérifier par `CampaignAnalyzer.compare(...)` l'homogénéité expérimentale (RPC, échauffement, volume, état serveur, OS/JDK) avant toute conclusion comparative.
 - **Justification :** évite de confondre la cadence séquentielle d'un client unique (`1000 / durée_série`) avec le débit maximal concurrent du serveur, ou d'attribuer au Wi-Fi un écart causé par un changement d'échauffement ou d'état JIT.
+
+---
+
+## DT-09 — Architecture de l'application indépendante `benchmark-ui` (« DAOBANK Benchmark Studio », Phase 3)
+- **Décision :** créer un cinquième module Maven `benchmark-ui` dépendant uniquement de `benchmark-core` et d'OpenJFX `21.0.5`, lançable seul via `mvn -pl benchmark-ui javafx:run` sans démarrer `bank-client`.
+- **Séparation stricte des responsabilités :**
+  - `state` (`StudioState`) : état observable partagé (propriétés JavaFX modifiées exclusivement sur le JavaFX Application Thread).
+  - `service` (`StudioBenchmarkService`, `ReportExporter`) : exécution en arrière-plan via `javafx.concurrent.Task` sur threads démons (`probe` de connexion, exécution de campagne `BenchmarkRunner`, scan de répertoires, chargement d'échantillons d'histogramme, export de rapports Markdown).
+  - `view` (`StudioMainShell`, `StudioDashboardView`, `ConfigurationView`, `ExecutionView`, `AnalysisView`, `HistoryView`) + `studio.css` : vues purement déclaratives en JavaFX/CSS, 100 % en français, sans aucun appel gRPC ni calcul statistique embarqué.
+- **Sécurité des secrets côté UI :** saisie du mot de passe via `PasswordField`, nettoyage immédiat du champ au lancement de la campagne, et tampon `char[]` effacé après le test de connexion ou le `Login`.

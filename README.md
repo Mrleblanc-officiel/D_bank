@@ -6,13 +6,14 @@ DAOBANK est un projet pédagogique de modernisation d'une application bancaire. 
 
 ## 1. Architecture
 
-Le dépôt est organisé en quatre modules Maven :
+Le dépôt est organisé en cinq modules Maven :
 
 ```text
 banque-grpc/
 ├── bank-proto/       # Contrat Protocol Buffers partagé
 │   └── src/main/proto/bank.proto
 ├── benchmark-core/   # Moteur de benchmark gRPC réutilisable (sans JavaFX ni H2)
+├── benchmark-ui/     # DAOBANK Benchmark Studio (application JavaFX d'analyse indépendante)
 ├── bank-server/      # Serveur gRPC, règles métier, authentification et H2
 ├── bank-client/      # Client bancaire JavaFX, contrôleurs, FXML et CSS
 ├── data/             # Données H2 locales (non versionnées)
@@ -206,7 +207,17 @@ Formule de la moyenne :
 temps_moyen = somme des durées des 1 000 appels / 1 000
 ```
 
-Ne pas mesurer le rendu JavaFX dans le temps RPC : le benchmark doit appeler le client gRPC directement, sans interaction graphique. Le protocole de mesure doit aussi préciser si le temps de connexion initiale est inclus ou exclu.
+Ne pas mesurer le rendu JavaFX dans le temps RPC : le benchmark appelle le moteur `benchmark-core` directement sur un thread dédié hors interface graphique.
+
+### Lancer DAOBANK Benchmark Studio (interface graphique dédiée)
+
+L'application **DAOBANK Benchmark Studio** (`benchmark-ui`) se lance indépendamment du client bancaire :
+
+```bash
+mvn -pl benchmark-ui javafx:run
+```
+
+Elle propose cinq écrans en français : **Tableau de bord**, **Configuration** (avec test préalable de connexion et mot de passe masqué), **Exécution** (suivi temps réel non bloquant et arrêt coopératif), **Analyse** (moyenne, médiane, p95, min, max, appels/s et 4 graphiques) et **Historique** (ouverture, import de CSV d'autres machines, comparateur scientifique et export de rapport Markdown).
 
 ## 10. Limites et sécurité connues
 
