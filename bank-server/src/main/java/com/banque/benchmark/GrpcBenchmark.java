@@ -22,7 +22,7 @@ import java.util.concurrent.TimeUnit;
 /** Benchmark séquentiel de GetBalance : mesure la latence de bout en bout d'un appel gRPC. */
 public final class GrpcBenchmark {
     private static final int PORT = 50051;
-    private static final int WARMUP_CALLS = 100;
+    private static final int WARMUP_CALLS = 3_000;
     private static final int CALLS_PER_RUN = 1_000;
     private static final int RUNS = 5;
     private static final String ACCOUNT_ID = "ACC0001";

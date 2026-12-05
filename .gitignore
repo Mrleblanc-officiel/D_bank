@@ -43,3 +43,11 @@ data/*.mv.db
 data/*.trace.db
 data/*.lock.db
 data/*.temp.db
+
+# Verrous LibreOffice Calc / Excel et fichiers temporaires
+.~lock.*#
+~$*.csv
+
+# Résultats bruts de campagnes locales de benchmark (conservés sur disque, non versionnés par défaut)
+benchmark-results/
+benchmark-results-archives-avant-correction/

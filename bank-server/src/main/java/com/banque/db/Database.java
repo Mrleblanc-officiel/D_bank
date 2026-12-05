@@ -14,7 +14,7 @@ import java.sql.Statement;
  */
 public final class Database {
 
-    private static final String URL = "jdbc:h2:file:./data/daobank";
+    private static final String URL = "jdbc:h2:file:./data/daobank;DB_CLOSE_DELAY=-1";
 
     private Database() {}
 
