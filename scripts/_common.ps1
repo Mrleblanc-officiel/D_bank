@@ -1,13 +1,14 @@
 # Fonctions communes aux scripts PowerShell de DAOBANK (Windows 10 / Windows 11)
 $ErrorActionPreference = "Stop"
 
-$ScriptDir = Split-Path -Parent $MyInvocation.MyCommand.Path
+$ScriptDir = if ($PSScriptRoot) { $PSScriptRoot } else { Split-Path -Parent $MyInvocation.MyCommand.Path }
 $RepoRoot = (Resolve-Path (Join-Path $ScriptDir "..")).Path
 Set-Location $RepoRoot
 
 function Resolve-JavaBin {
     if ($env:JAVA_HOME) {
-        $candidate = Join-Path $env:JAVA_HOME "bin\java.exe"
+        $cleanHome = $env:JAVA_HOME.Trim().Trim('"')
+        $candidate = Join-Path $cleanHome "bin\java.exe"
         if (Test-Path $candidate) { return $candidate }
     }
     $cmd = Get-Command java -ErrorAction SilentlyContinue
@@ -25,6 +26,14 @@ function Assert-Jdk21 {
     if ($versionOutput -match '"(\d+)(\.\d+)?') {
         $major = [int]$Matches[1]
         if ($major -ge 21) {
+            # Maven / mvnw.cmd exige JAVA_HOME pointe sur la racine du JDK (et non sur \bin)
+            if (-not $env:JAVA_HOME -or -not (Test-Path (Join-Path $env:JAVA_HOME.Trim().Trim('"') "bin\java.exe"))) {
+                $binDir = Split-Path -Parent $javaBin
+                $jdkRoot = Split-Path -Parent $binDir
+                if (Test-Path (Join-Path $jdkRoot "bin\java.exe")) {
+                    $env:JAVA_HOME = $jdkRoot
+                }
+            }
             return $javaBin
         }
     }
@@ -37,9 +46,27 @@ function Invoke-Mvnw {
     if (-not (Test-Path $mvnwCmd)) {
         throw "ERREUR : Maven Wrapper (mvnw.cmd) introuvable a la racine $RepoRoot."
     }
-    & $mvnwCmd @MvnArgs
-    if ($LASTEXITCODE -ne 0) {
-        throw "Echec Maven (code $LASTEXITCODE)."
+
+    # Protege les arguments -Dfoo=bar et ceux contenant des espaces contre le decoupage de PowerShell 5.1 / cmd.exe
+    $escapedArgs = foreach ($arg in $MvnArgs) {
+        if ($arg -match '^-[A-Za-z]' -and $arg.Contains('=')) {
+            '"' + $arg.Replace('"', '\"') + '"'
+        } elseif ($arg -match '\s') {
+            '"' + $arg.Replace('"', '\"') + '"'
+        } else {
+            $arg
+        }
+    }
+    $cmdLine = "`"$mvnwCmd`" " + ($escapedArgs -join ' ')
+
+    $prevPref = $ErrorActionPreference
+    $ErrorActionPreference = "Continue"
+    & cmd.exe /d /c $cmdLine
+    $exitCode = $LASTEXITCODE
+    $ErrorActionPreference = $prevPref
+
+    if ($exitCode -ne 0) {
+        throw "Echec Maven (code $exitCode)."
     }
 }
 

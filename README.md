@@ -74,17 +74,17 @@ JavaFX est fourni ici par les dépendances Maven OpenJFX ; il n'est pas nécessa
 
 ## 4. Construction et scripts prêts à l'emploi (Ubuntu & Windows 11)
 
-Depuis la racine `banque-grpc/`, le projet fournit des scripts reproductibles pour **Bash** (`scripts/*.sh`) et **PowerShell** (`scripts/*.ps1`) ainsi que le **Maven Wrapper** :
+Depuis la racine `banque-grpc/`, le projet fournit des scripts reproductibles pour **Bash** (`scripts/*.sh`) et **Windows 11** (`scripts/*.cmd` — recommandés car non bloqués par `ExecutionPolicy` — et `scripts/*.ps1`) ainsi que le **Maven Wrapper** :
 
-| Action | Ubuntu (Bash) | Windows 11 (PowerShell) |
+| Action | Ubuntu (Bash) | Windows 11 (PowerShell / CMD) |
 |---|---|---|
-| Compiler + tests (`mvnw clean install`) | `./scripts/build.sh` | `.\scripts\build.ps1` |
-| Initialiser la base de démo (saisie masquée) | `./scripts/seed-demo.sh` | `.\scripts\seed-demo.ps1` |
-| Démarrer le serveur gRPC (`50051`) | `./scripts/start-server.sh` | `.\scripts\start-server.ps1` |
-| Démarrer le client JavaFX (local) | `./scripts/start-client.sh` | `.\scripts\start-client.ps1` |
-| Démarrer le client vers un serveur distant | `./scripts/start-client.sh <IP_SERVEUR>` | `.\scripts\start-client.ps1 -ServerHost <IP_SERVEUR>` |
-| Démarrer **DAOBANK Benchmark Studio** | `./scripts/start-benchmark-studio.sh` | `.\scripts\start-benchmark-studio.ps1` |
-| Lancer le benchmark CLI (saisie masquée) | `./scripts/run-benchmark-cli.sh <ip> demo <scenario>` | `.\scripts\run-benchmark-cli.ps1 <ip> demo <scenario>` |
+| Compiler + tests (`mvnw clean install`) | `./scripts/build.sh` | `.\scripts\build.cmd` |
+| Initialiser la base de démo (saisie masquée) | `./scripts/seed-demo.sh` | `.\scripts\seed-demo.cmd` |
+| Démarrer le serveur gRPC (`50051`) | `./scripts/start-server.sh` | `.\scripts\start-server.cmd` |
+| Démarrer le client JavaFX (local) | `./scripts/start-client.sh` | `.\scripts\start-client.cmd` |
+| Démarrer le client vers un serveur distant | `./scripts/start-client.sh <IP_SERVEUR>` | `.\scripts\start-client.cmd -ServerHost <IP_SERVEUR>` |
+| Démarrer **DAOBANK Benchmark Studio** | `./scripts/start-benchmark-studio.sh` | `.\scripts\start-benchmark-studio.cmd` |
+| Lancer le benchmark CLI (saisie masquée) | `./scripts/run-benchmark-cli.sh <ip> demo <scenario>` | `.\scripts\run-benchmark-cli.cmd <ip> demo <scenario>` |
 
 Pour la procédure complète pas à pas (local + architecture distribuée **Serveur Windows 11 ↔ Client Ubuntu** avec pare-feu et tests réseau), consulter [docs/GUIDE-RESEAU-WINDOWS11-UBUNTU.md](docs/GUIDE-RESEAU-WINDOWS11-UBUNTU.md).
 
@@ -100,7 +100,7 @@ En ligne de commande (recommandé, saisie masquée) :
 
 ```bash
 ./scripts/seed-demo.sh          # Ubuntu / Bash
-.\scripts\seed-demo.ps1         # Windows 11 / PowerShell
+.\scripts\seed-demo.cmd         # Windows 11 (PowerShell / CMD)
 ```
 
 Comptes créés par le seed :

@@ -80,16 +80,16 @@ Ou en ligne de commande (saisie masquée) :
    git clone -b feature/daobank-ui-refresh https://github.com/laurencelle14/banque-grpc.git
    cd banque-grpc
    ```
-   *(Si la machine Windows 11 utilise un pare-feu bloquant l'exécution de scripts PowerShell locaux, autorisez uniquement pour la session courante : `Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass`.)*
+   *(Les lanceurs `.cmd` contournent automatiquement la restriction PowerShell `ExecutionPolicy` ; vous pouvez aussi utiliser `powershell -ExecutionPolicy Bypass -File .\scripts\<nom>.ps1`.)*
 
 2. **Compiler et vérifier JDK 21 + tests** :
    ```powershell
-   .\scripts\build.ps1
+   .\scripts\build.cmd
    ```
 
 3. **Initialiser la base de démonstration (saisie masquée)** :
    ```powershell
-   .\scripts\seed-demo.ps1
+   .\scripts\seed-demo.cmd
    ```
 
 4. **Ouvrir le port TCP `50051` dans le pare-feu Windows 11 (profil réseau Privé uniquement)** :
@@ -103,7 +103,7 @@ Ou en ligne de commande (saisie masquée) :
 
 5. **Démarrer le serveur bancaire gRPC** :
    ```powershell
-   .\scripts\start-server.ps1
+   .\scripts\start-server.cmd
    ```
    Au démarrage, `BankServer` affiche directement les adresses IPv4 locales actives détectées (ex. `192.168.1.25:50051`). Vous pouvez aussi vérifier avec `ipconfig` (ligne *Adresse IPv4* de l'adaptateur Wi-Fi).
 
