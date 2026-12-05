@@ -57,45 +57,51 @@ Le service `BankService` expose actuellement :
 
 ## 3. Prérequis
 
-- JDK 21 (avec `java` et `javac` disponibles dans le terminal).
-- Apache Maven 3.8 ou supérieur recommandé.
-- Connexion Internet au premier build pour télécharger les dépendances Maven.
-- Un environnement graphique pour exécuter JavaFX.
+- JDK 21 (avec `java` et `javac` disponibles dans le terminal ; vérifié automatiquement par les scripts `scripts/`).
+- Maven est **inclus via le Maven Wrapper** (`./mvnw` sous Linux, `.\mvnw.cmd` sous Windows) : aucune installation manuelle de Maven n'est requise.
+- Connexion Internet au premier build pour télécharger le wrapper et les dépendances Maven.
+- Un environnement graphique pour exécuter JavaFX (`bank-client` et `benchmark-ui`).
 - Pour un test sur deux machines : les deux ordinateurs doivent pouvoir communiquer sur le réseau et le port TCP `50051` doit être autorisé sur la machine serveur.
 
 Vérifier les versions :
 
 ```bash
 java -version
-javac -version
-mvn -version
+./mvnw -version
 ```
 
 JavaFX est fourni ici par les dépendances Maven OpenJFX ; il n'est pas nécessaire de l'installer séparément dans le JDK.
 
-## 4. Construction du projet
+## 4. Construction et scripts prêts à l'emploi (Ubuntu & Windows 11)
 
-Depuis le dossier racine `banque-grpc/` :
+Depuis la racine `banque-grpc/`, le projet fournit des scripts reproductibles pour **Bash** (`scripts/*.sh`) et **PowerShell** (`scripts/*.ps1`) ainsi que le **Maven Wrapper** :
 
-```bash
-# Compile les modules dans l'ordre des dépendances et génère les classes depuis bank.proto
-mvn clean install
-```
+| Action | Ubuntu (Bash) | Windows 11 (PowerShell) |
+|---|---|---|
+| Compiler + tests (`mvnw clean install`) | `./scripts/build.sh` | `.\scripts\build.ps1` |
+| Initialiser la base de démo (saisie masquée) | `./scripts/seed-demo.sh` | `.\scripts\seed-demo.ps1` |
+| Démarrer le serveur gRPC (`50051`) | `./scripts/start-server.sh` | `.\scripts\start-server.ps1` |
+| Démarrer le client JavaFX (local) | `./scripts/start-client.sh` | `.\scripts\start-client.ps1` |
+| Démarrer le client vers un serveur distant | `./scripts/start-client.sh <IP_SERVEUR>` | `.\scripts\start-client.ps1 -ServerHost <IP_SERVEUR>` |
+| Démarrer **DAOBANK Benchmark Studio** | `./scripts/start-benchmark-studio.sh` | `.\scripts\start-benchmark-studio.ps1` |
+| Lancer le benchmark CLI (saisie masquée) | `./scripts/run-benchmark-cli.sh <ip> demo <scenario>` | `.\scripts\run-benchmark-cli.ps1 <ip> demo <scenario>` |
 
-Le module `bank-proto` utilise le plugin Maven Protobuf pour générer les sources Java dans `bank-proto/target/generated-sources/`. Ne modifiez pas manuellement ces fichiers générés : modifiez `bank.proto`, puis relancez Maven.
+Pour la procédure complète pas à pas (local + architecture distribuée **Serveur Windows 11 ↔ Client Ubuntu** avec pare-feu et tests réseau), consulter [docs/GUIDE-RESEAU-WINDOWS11-UBUNTU.md](docs/GUIDE-RESEAU-WINDOWS11-UBUNTU.md).
+
+Le module `bank-proto` utilise le plugin Maven Protobuf pour générer les sources Java dans `bank-proto/target/generated-sources/`. Ne modifiez pas manuellement ces fichiers générés : modifiez `bank.proto`, puis relancez `./mvnw clean install`.
 
 ## 5. Préparer les données de démonstration
 
-Le serveur utilise une base H2 fichier, configurée par défaut avec l'URL `jdbc:h2:file:./data/daobank;DB_CLOSE_DELAY=-1`. L'option `DB_CLOSE_DELAY=-1` maintient la base ouverte tant que la JVM du serveur fonctionne (sans elle, H2 refermerait et rouvrirait le fichier sur disque à chaque connexion JDBC, dégradant chaque appel d'environ 225 ms). Le chemin est relatif au répertoire courant depuis lequel le serveur est lancé.
+Le serveur utilise une base H2 fichier, configurée par défaut avec `DB_CLOSE_DELAY=-1` (`jdbc:h2:file:<racine>/data/daobank;DB_CLOSE_DELAY=-1`). L'option `DB_CLOSE_DELAY=-1` maintient la base ouverte tant que la JVM du serveur fonctionne (sans elle, H2 refermerait et rouvrirait le fichier sur disque à chaque connexion JDBC, dégradant chaque appel d'environ 225 ms). `Database` détecte automatiquement la racine du dépôt, quel que soit le répertoire courant depuis lequel le programme est lancé (et accepte aussi `DAOBANK_DB_PATH` ou `-Ddaobank.jdbc.url`).
 
 Le projet contient `SeedDemoData`, qui crée les utilisateurs et comptes de démonstration s'ils n'existent pas déjà. **Arrêtez le serveur avant de lancer cette initialisation**, car la base H2 fichier est prévue ici pour être ouverte par un seul processus à la fois.
 
-Depuis IntelliJ IDEA :
+En ligne de commande (recommandé, saisie masquée) :
 
-1. Ouvrir la classe `com.banque.db.SeedDemoData` dans le module `bank-server`.
-2. Créer une configuration d'exécution avec un argument de programme : le mot de passe de démonstration choisi.
-3. Exécuter cette classe une seule fois pour initialiser les données.
-4. Conserver le mot de passe choisi : le code ne définit pas de mot de passe universel.
+```bash
+./scripts/seed-demo.sh          # Ubuntu / Bash
+.\scripts\seed-demo.ps1         # Windows 11 / PowerShell
+```
 
 Comptes créés par le seed :
 

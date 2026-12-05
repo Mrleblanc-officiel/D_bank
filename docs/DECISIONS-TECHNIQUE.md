@@ -74,3 +74,14 @@ Ce document recense et justifie les décisions d'architecture et d'implémentati
   3. **Publication strictement post-commit** (règle n° 10) : `BankService.transfer` retourne `TransferOutcome(recipientUserId, fromId, toId)` une fois sorti de `inTransaction(...)`, c'est-à-dire **après** l'exécution réussie de `c.commit()`. En cas de `rollback` (solde insuffisant, compte inexistant), aucune ligne de publication n'est atteinte.
   4. **Isolation stricte par utilisateur et thread-safety gRPC (`AccountEventHub`)** : les abonnés sont indexés par le `userId` authentifié issu de `AuthInterceptor.CURRENT_USER` ; si un `account_id` spécifique est demandé, la propriété est vérifiée en base (sinon `NOT_FOUND`). Chaque `StreamObserver` dispose de son propre verrou d'émission (`sendLock`) et d'un nettoyage automatique sur annulation (`setOnCancelHandler` + `Context.CancellationListener`).
   5. **Résilience client et absence de doublons JavaFX** : `BankGrpcClient` maintient le flux via un `Context.CancellableContext` dédié avec reconnexion exponentielle automatique (`1 s -> 15 s`) et resynchronisation complète au retour réseau (`reconnectedAfterOutage = true`). `DashboardController` utilise un compteur de génération monotone (`historyGeneration`) qui élimine tout risque de doublon lors d'actualisations rapprochées.
+
+---
+
+## DT-11 — Reproductibilité Windows/Linux, Maven Wrapper et résolution H2 (Phase 5)
+- **Contexte :** un étudiant clonant le dépôt sur Windows 11 ou Ubuntu sans configuration IntelliJ manuelle pouvait rencontrer trois obstacles : Maven absent du système, fins de ligne LF/CRLF altérant les scripts shell après `git clone`, et base H2 créée au mauvais endroit selon le répertoire courant (`./data/daobank`).
+- **Décisions :**
+  1. **Maven Wrapper (`mvnw`, `mvnw.cmd`, `.mvn/wrapper/maven-wrapper.properties`)** : fixe Maven `3.9.9` en mode *only-script* (aucun binaire `.jar` lourd à versionner).
+  2. **Règles `.gitattributes`** : force `LF` sur `mvnw`, `*.sh`, `*.proto` et `CRLF` sur `mvnw.cmd`, `*.ps1`.
+  3. **Résolution robuste du chemin H2 dans `Database.java`** : priorité `-Ddaobank.jdbc.url` → variable `DAOBANK_DB_PATH` → remontée automatique jusqu'à la racine du dépôt (`pom.xml` + `bank-server/`) pour pointer toujours vers `<racine>/data/daobank`.
+  4. **Saisie masquée du mot de passe dans `SeedDemoData`** : `SeedDemoData` accepte désormais une exécution sans argument (avec confirmation masquée via `Console.readPassword`), évitant de laisser des mots de passe dans l'historique du terminal.
+  5. **Scripts symétriques `scripts/*.sh` (Bash) et `scripts/*.ps1` (PowerShell)** : vérifient JDK ≥ 21, génèrent le classpath d'exécution via `./mvnw` et lancent serveur, seed, client bancaire, Benchmark Studio ou benchmark CLI sans aucune configuration manuelle.

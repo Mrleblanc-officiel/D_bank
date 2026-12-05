@@ -1,5 +1,7 @@
 package com.banque.db;
 
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.sql.Connection;
 import java.sql.DriverManager;
 import java.sql.SQLException;
@@ -15,13 +17,59 @@ import java.sql.Statement;
 public final class Database {
 
     public static final String DEFAULT_URL = "jdbc:h2:file:./data/daobank;DB_CLOSE_DELAY=-1";
+    public static final String PROP_JDBC_URL = "daobank.jdbc.url";
+    public static final String ENV_DB_PATH = "DAOBANK_DB_PATH";
 
     private Database() {}
 
+    /**
+     * Résout l'URL JDBC H2 de manière reproductible, quel que soit le répertoire courant de lancement :
+     * <ol>
+     *   <li>Propriété système {@code -Ddaobank.jdbc.url=...} si définie (utilisée par les tests).</li>
+     *   <li>Variable d'environnement {@code DAOBANK_DB_PATH} si définie (chemin de base H2 sans extension).</li>
+     *   <li>Détection automatique de la racine du dépôt (contenant {@code pom.xml} et {@code bank-server/})
+     *       afin de pointer vers {@code <racine>/data/daobank}, ou {@code <user.dir>/data/daobank} à défaut.</li>
+     * </ol>
+     */
+    public static String resolveJdbcUrl() {
+        String propUrl = System.getProperty(PROP_JDBC_URL);
+        if (propUrl != null && !propUrl.isBlank()) {
+            return propUrl.trim();
+        }
+        String envPath = System.getenv(ENV_DB_PATH);
+        if (envPath != null && !envPath.isBlank()) {
+            Path resolved = Path.of(envPath.trim()).toAbsolutePath().normalize();
+            return "jdbc:h2:file:" + resolved + ";DB_CLOSE_DELAY=-1";
+        }
+        Path basePath = resolveDefaultDbBasePath(Path.of(System.getProperty("user.dir", ".")));
+        return "jdbc:h2:file:" + basePath + ";DB_CLOSE_DELAY=-1";
+    }
+
+    /**
+     * Détermine le chemin absolu (sans extension {@code .mv.db}) de la base H2 à partir d'un répertoire de travail.
+     * Remonte la hiérarchie des parents pour localiser la racine du dépôt DAOBANK ({@code pom.xml} + {@code bank-server}).
+     */
+    static Path resolveDefaultDbBasePath(Path workingDir) {
+        Path normalized = (workingDir == null ? Path.of(".") : workingDir).toAbsolutePath().normalize();
+        Path cursor = normalized;
+        while (cursor != null) {
+            if (Files.isRegularFile(cursor.resolve("pom.xml"))
+                    && Files.isDirectory(cursor.resolve("bank-server"))) {
+                return cursor.resolve("data").resolve("daobank");
+            }
+            cursor = cursor.getParent();
+        }
+        return normalized.resolve("data").resolve("daobank");
+    }
+
+    /** Retourne l'URL JDBC résolue (sans secret) à afficher au démarrage ou lors de l'initialisation. */
+    public static String describeResolvedLocation() {
+        return resolveJdbcUrl();
+    }
+
     /** Ouvre une connexion. Les appelants la ferment avec try-with-resources. */
     public static Connection connection() throws SQLException {
-        String url = System.getProperty("daobank.jdbc.url", DEFAULT_URL);
-        return DriverManager.getConnection(url, "sa", "");
+        return DriverManager.getConnection(resolveJdbcUrl(), "sa", "");
     }
 
     /** Crée les tables si elles n'existent pas encore (sans danger si on l'appelle plusieurs fois). */
