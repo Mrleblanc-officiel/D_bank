@@ -1,4 +1,4 @@
-# DAOBANK — application bancaire distribuée (Java / gRPC)
+# D_bank — application bancaire distribuée (Java / gRPC)
 
 DAOBANK est un projet pédagogique de modernisation d'une application bancaire. Il met en œuvre une architecture client-serveur Java : le serveur expose des opérations bancaires au moyen de gRPC et le client propose une interface graphique JavaFX.
 
